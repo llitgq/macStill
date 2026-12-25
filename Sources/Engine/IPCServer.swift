@@ -86,11 +86,34 @@ final class IPCServer {
                 "listenGranted": s.listenGranted,
                 "axGranted": s.axGranted,
                 "passwordSet": s.passwordSet,
+                "remainingSec": s.deadline.map { max(0, Int($0.timeIntervalSinceNow)) } ?? NSNull(),
+                "strictMode": s.strictMode,
                 "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0",
             ], error: nil)
+        case "lock":
+            return lockReply(cmd: cmd, flags: flags)
+        case "unlock":
+            return unlockReply(cmd: cmd)
         default:
             return Envelope.build(ok: false, cmd: cmd, data: nil,
-                error: ["code": "not-implemented", "hint": "M1 骨架仅支持 status"])
+                error: ["code": "not-implemented", "hint": "支持 status|lock|unlock"])
         }
+    }
+
+    /// lock 分发:参数校验在 LockEngine;密码永不进日志
+    private static func lockReply(cmd: String, flags: [String: Any]) -> Data {
+        let r = LockEngine.shared.lock(
+            password: flags["password"] as? String ?? "",
+            mode: flags["mode"] as? String ?? "dim",
+            timeoutSec: (flags["timeoutSec"] as? NSNumber)?.doubleValue ?? 7200,
+            replace: flags["replace"] != nil)
+        if r.ok { return Envelope.build(ok: true, cmd: cmd, data: r.data, error: nil) }
+        return Envelope.build(ok: false, cmd: cmd, data: nil, error: ["code": r.code, "hint": r.hint])
+    }
+
+    private static func unlockReply(cmd: String) -> Data {
+        let r = LockEngine.shared.unlock()
+        if r.ok { return Envelope.build(ok: true, cmd: cmd, data: r.data, error: nil) }
+        return Envelope.build(ok: false, cmd: cmd, data: nil, error: ["code": r.code, "hint": r.hint])
     }
 }

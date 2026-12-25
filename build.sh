@@ -15,6 +15,7 @@ swiftc -O -o "$APP/Contents/MacOS/macStill" \
   Sources/UI/MenuBarUI.swift \
   Sources/Engine/EventTapController.swift \
   Sources/Engine/IPCServer.swift \
+  Sources/Engine/LockEngine.swift \
   Sources/Core/Log.swift \
   Sources/Core/StatusStore.swift \
   Sources/Core/IPCPath.swift

@@ -21,7 +21,11 @@ var flags: [String: Any] = [:]
 var i = 1
 while i < args.count {
     if args[i] == "--password-stdin" {
-        flags["password"] = String(data: FileHandle.standardInput.readDataToEndOfFile(), encoding: .utf8) ?? ""
+        let raw = String(data: FileHandle.standardInput.readDataToEndOfFile(), encoding: .utf8) ?? ""
+        flags["password"] = raw.trimmingCharacters(in: .newlines)   // 只去换行,保留密码本身字符
+        i += 1
+    } else if args[i] == "--replace" {
+        flags["replace"] = "true"
         i += 1
     } else if args[i].hasPrefix("--"), i + 1 < args.count {
         flags[String(args[i].dropFirst(2))] = args[i + 1]
@@ -29,6 +33,22 @@ while i < args.count {
     } else {
         i += 1
     }
+}
+
+// lock 本地预处理:密码非空校验 + --timeout 90s|30m|2h → timeoutSec(秒数)
+if cmd == "lock" {
+    let pw = flags["password"] as? String ?? ""
+    guard !pw.isEmpty else {
+        envelopeFail("lock", "password-required", "密码必须经 --password-stdin 从标准输入给出,且不能为空")
+    }
+    let tv = (flags["timeout"] as? String) ?? "2h"
+    let digits = tv.prefix(while: { $0.isNumber })
+    let unit = String(tv.dropFirst(digits.count))
+    guard let v = Double(digits), !digits.isEmpty, ["s", "m", "h", ""].contains(unit), v > 0 else {
+        envelopeFail("lock", "bad-timeout", "--timeout 形如 90s|30m|2h")
+    }
+    flags["timeoutSec"] = Int(v * (unit == "m" ? 60 : unit == "h" ? 3600 : 1))
+    flags.removeValue(forKey: "timeout")
 }
 
 let fd = socket(AF_UNIX, SOCK_STREAM, 0)

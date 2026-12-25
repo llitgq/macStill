@@ -11,6 +11,8 @@ final class StatusStore {
     private var _listenGranted = false
     private var _axGranted = false
     private var _passwordSet = false
+    private var _strictMode = true     // 严格模式:锁定中无魔数合成事件也吞
+    private var _deadline: Date?       // 锁定截止(超时自解,M2-2 消费)
 
     var locked: Bool {
         get { lock.withLock { _locked } }
@@ -35,5 +37,13 @@ final class StatusStore {
     var passwordSet: Bool {
         get { lock.withLock { _passwordSet } }
         set { lock.withLock { _passwordSet = newValue } }
+    }
+    var strictMode: Bool {
+        get { lock.withLock { _strictMode } }
+        set { lock.withLock { _strictMode = newValue } }
+    }
+    var deadline: Date? {
+        get { lock.withLock { _deadline } }
+        set { lock.withLock { _deadline = newValue } }
     }
 }

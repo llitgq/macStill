@@ -1,4 +1,4 @@
-// Engine 事件 tap 生命周期:预检/引导双授权→挂 tap→心跳自愈;M1 为观察模式(只记录不拦截)
+// Engine 事件 tap 生命周期:预检/引导双授权→挂 tap→心跳自愈;锁定中吞物理/放行魔数(M2)
 import CoreGraphics
 import ApplicationServices
 import Foundation
@@ -11,6 +11,8 @@ final class EventTapController {
     private var heartbeat: Timer?
     private static var mouseCount = 0
     private static var lastReport = Date()
+    private static var swallowCount = 0
+    private static var lastSwallow = Date()
     private static var systemDisabled = false   // tapDisabled 回调置位,心跳据此重挂
 
     func start() {
@@ -49,8 +51,8 @@ final class EventTapController {
         guard let t = CGEvent.tapCreate(tap: .cghidEventTap, place: .headInsertEventTap,
             options: .defaultTap, eventsOfInterest: mask,
             callback: { _, type, event, _ in
-                EventTapController.observe(type: type, event: event)
-                return Unmanaged<CGEvent>.passUnretained(event)   // M1 观察模式:放行
+                guard EventTapController.observe(type: type, event: event) else { return nil }  // false=吞
+                return Unmanaged<CGEvent>.passUnretained(event)
             }, userInfo: nil) else {
             Log.error("tap 挂载失败(listen=\(StatusStore.shared.listenGranted) ax=\(StatusStore.shared.axGranted))")
             return
@@ -61,30 +63,45 @@ final class EventTapController {
         CGEvent.tapEnable(tap: t, enable: true)
         EventTapController.systemDisabled = false
         StatusStore.shared.tapMounted = true
-        Log.info("tap mounted(观察模式:只记录不拦截)")
+        Log.info("tap mounted(动态:未锁只记录;锁定中吞物理/放行魔数)")
     }
 
-    /// 回调只做轻量记录:键入逐条记,鼠标/滚轮 2 秒汇总一条
-    private static func observe(type: CGEventType, event: CGEvent) {
+    /// 回调:false=吞。锁定中:物理(src=HID)一律吞;无魔数合成事件按严格模式吞;fn×3 逃生 M2-2 接入吞前判定
+    private static func observe(type: CGEventType, event: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             systemDisabled = true
             Log.error("tap 被系统禁用 type=\(type.rawValue);心跳将重挂")
-            return
+            return true   // tap 控制事件,不拦
         }
-        let userData = event.getIntegerValueField(.eventSourceUserData)
-        let marked = userData == EventTapController.magic
+        let s = StatusStore.shared
+        let marked = event.getIntegerValueField(.eventSourceUserData) == EventTapController.magic
+        let src = event.getIntegerValueField(.eventSourceStateID)
+
+        if s.locked {
+            if src == 1 || (!marked && s.strictMode) {   // HID 物理源=1;严格模式吞无标记合成
+                swallowCount += 1
+                let now = Date()
+                if now.timeIntervalSince(lastSwallow) >= 2 {
+                    Log.info("锁定中已吞 \(swallowCount) 条/2s")
+                    swallowCount = 0
+                    lastSwallow = now
+                }
+                return false
+            }
+        }
+
         if type == .keyDown {
-            let src = event.getIntegerValueField(.eventSourceStateID)
             Log.info("keyDown src=\(src) magic=\(marked)")
-            return
+            return true
         }
         mouseCount += 1
         let now = Date()
         if now.timeIntervalSince(lastReport) >= 2 {
-            Log.info("鼠标/滚轮事件 \(mouseCount) 条/2s(全部放行)")
+            Log.info("鼠标/滚轮事件 \(mouseCount) 条/2s")
             mouseCount = 0
             lastReport = now
         }
+        return true
     }
 
     private func startHeartbeat() {

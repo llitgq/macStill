@@ -25,7 +25,11 @@ tail -50 "$LOG" 2>/dev/null | grep -q "IPC listening" || fail "IPC 未监听"
 tail -50 "$LOG" 2>/dev/null | grep -q "tap mounted\|授权等待中\|tap 挂载失败" || fail "日志无 tap 状态行"
 OUT="$("$PWD/dist/macstill" status 2>&1)"
 echo "$OUT" | grep -q '"ok" : true\|"ok":true' || fail "CLI status 失败: $OUT"
-echo "[4/5] IPC+CLI 绿灯"
+G1="$("$PWD/dist/macstill" unlock 2>&1)"
+echo "$G1" | grep -q 'not-locked' || fail "未锁时 unlock 应报 not-locked: $G1"
+G2="$("$PWD/dist/macstill" lock --mode dim 2>&1)"
+echo "$G2" | grep -q 'password-required' || fail "无密码 lock 应报 password-required: $G2"
+echo "[4/5] IPC+CLI+锁链守卫绿灯(永不真锁)"
 
 pkill -TERM -x macStill 2>/dev/null
 sleep 1
