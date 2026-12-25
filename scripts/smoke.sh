@@ -43,6 +43,12 @@ echo "$("$PWD/dist/macstill" config get standing-password 2>&1)" | grep -q '"val
 "$PWD/dist/macstill" config set escape-click-button left >/dev/null
 echo "$("$PWD/dist/macstill" config get escape-click 2>&1)" | grep -q '"button":"left"' || fail "escape-click-button 回读失败"
 "$PWD/dist/macstill" config set escape-click-button right >/dev/null
+"$PWD/dist/macstill" config set lock-message smoke测试文字 >/dev/null
+echo "$("$PWD/dist/macstill" config get lock-message 2>&1)" | grep -q '"value":"smoke测试文字"' || fail "lock-message 回读失败"
+"$PWD/dist/macstill" config set lock-message "" >/dev/null
+echo "$("$PWD/dist/macstill" config get lock-message 2>&1)" | grep -q '"value":""' || fail "lock-message 清空失败"
+GP="$("$PWD/dist/macstill" peek 2>&1)"
+echo "$GP" | grep -q 'not-locked' || fail "未锁时 peek 应报 not-locked: $GP"
 "$PWD/dist/macstill" selftest --what tapdisable >/dev/null
 sleep 4
 tail -30 "$LOG" 2>/dev/null | grep -q "心跳:tap 已重新启用" || fail "心跳重挂未生效(见日志)"

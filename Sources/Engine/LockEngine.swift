@@ -24,8 +24,8 @@ final class LockEngine {
                     hint: "密码必填(1-128 字符,经 stdin);可用 config set password-required off 关闭", data: [:])
             }
         }
-        guard ["normal", "dim", "black"].contains(mode) else {
-            return Reply(ok: false, code: "bad-mode", hint: "mode 仅 normal|dim|black", data: [:])
+        guard ["normal", "dim", "black", "dimtext"].contains(mode) else {
+            return Reply(ok: false, code: "bad-mode", hint: "mode 仅 normal|dim|black|dimtext", data: [:])
         }
         guard timeoutSec >= 10, timeoutSec <= 86_400 else {
             return Reply(ok: false, code: "bad-timeout", hint: "timeout 限 10s-24h", data: [:])
@@ -47,6 +47,7 @@ final class LockEngine {
         EventTapController.shared.captureLockPoint()
         if s.secureInput { Log.info("注意:Secure Input 激活中,物理键入可能收不到") }
         Log.info("锁定 mode=\(mode) timeout=\(Int(timeoutSec))s replace=\(replace);单次密码已收(仅内存)")
+        NotificationCenter.default.post(name: .macStillLockChanged, object: nil, userInfo: ["locked": true, "mode": mode])
         return Reply(ok: true, code: "", hint: "", data: ["locked": true, "mode": mode, "timeoutSec": Int(timeoutSec)])
     }
 
@@ -65,6 +66,7 @@ final class LockEngine {
         s.deadline = nil
         EventTapController.shared.clearLockPoint()
         Log.info("解锁(\(reason));单次密码已焚毁")
+        NotificationCenter.default.post(name: .macStillLockChanged, object: nil, userInfo: ["locked": false, "mode": ""])
         return Reply(ok: true, code: "", hint: "", data: ["locked": false])
     }
 
@@ -115,5 +117,6 @@ final class LockEngine {
         cancelTimeout()
         EventTapController.shared.clearLockPoint()
         Log.info("超时自动解锁;单次密码已焚毁")
+        NotificationCenter.default.post(name: .macStillLockChanged, object: nil, userInfo: ["locked": false, "mode": ""])
     }
 }

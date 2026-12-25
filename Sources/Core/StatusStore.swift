@@ -1,6 +1,12 @@
 // Core 锁定状态唯一真源(内存态):Engine 写、UI/IPC 读;跨线程访问经锁
 import Foundation
 
+/// 锁状态变化(UI 浮层消费)与 peek(UI 放亮消费)的跨层通知名
+extension Notification.Name {
+    static let macStillLockChanged = Notification.Name("macStillLockChanged")   // userInfo: locked, mode
+    static let macStillPeek = Notification.Name("macStillPeek")                 // userInfo: seconds
+}
+
 final class StatusStore {
     static let shared = StatusStore()
     private let lock = NSLock()

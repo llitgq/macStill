@@ -95,6 +95,8 @@ final class IPCServer {
             return lockReply(cmd: cmd, flags: flags)
         case "unlock":
             return unlockReply(cmd: cmd, flags: flags)
+        case "peek":
+            return peekReply(cmd: cmd, flags: flags)
         case "config":
             return configReply(cmd: cmd, flags: flags)
         case "selftest":
@@ -128,6 +130,22 @@ final class IPCServer {
         return Envelope.build(ok: false, cmd: cmd, data: nil, error: ["code": r.code, "hint": r.hint])
     }
 
+    /// peek:浮层临时放亮(人眼应急,1-60s);未锁定报 not-locked
+    private static func peekReply(cmd: String, flags: [String: Any]) -> Data {
+        guard StatusStore.shared.locked else {
+            return Envelope.build(ok: false, cmd: cmd, data: nil,
+                error: ["code": "not-locked", "hint": "未锁定,peek 无意义"])
+        }
+        let raw = flags["seconds"]
+        var sec = 5.0
+        if let n = raw as? NSNumber { sec = n.doubleValue }
+        if let s = raw as? String, let v = Double(s) { sec = v }
+        sec = min(max(sec, 1), 60)
+        NotificationCenter.default.post(name: .macStillPeek, object: nil, userInfo: ["seconds": Int(sec)])
+        Log.info("peek 请求 \(Int(sec))s")
+        return Envelope.build(ok: true, cmd: cmd, data: ["peekSeconds": Int(sec)], error: nil)
+    }
+
     /// config:get/set/clear — all|unlock-word|password-required|standing-password|escape-key|escape-click(设置块)
     private static func configReply(cmd: String, flags: [String: Any]) -> Data {
         let op = flags["op"] as? String ?? ""
@@ -154,7 +172,8 @@ final class IPCServer {
                  "escapeKeyEnabled": c.escapeKeyEnabled,
                  "escapeKeyCode": c.escapeKeyCode,
                  "escapeClickEnabled": c.escapeClickEnabled,
-                 "escapeClickButton": c.escapeClickButton]
+                 "escapeClickButton": c.escapeClickButton,
+                 "lockMessage": c.lockMessage]
         case "password-required":
             d = ["key": key, "value": c.passwordRequired]
         case "standing-password":
@@ -163,10 +182,12 @@ final class IPCServer {
             d = ["key": key, "enabled": c.escapeKeyEnabled, "keyCode": c.escapeKeyCode]
         case "escape-click":
             d = ["key": key, "enabled": c.escapeClickEnabled, "button": c.escapeClickButton]
+        case "lock-message":
+            d = ["key": key, "value": c.lockMessage]
         default:
             return Envelope.build(ok: false, cmd: cmd, data: nil,
                 error: ["code": "bad-key",
-                    "hint": "get 支持 all|unlock-word|password-required|standing-password|escape-key|escape-click"])
+                    "hint": "get 支持 all|unlock-word|password-required|standing-password|escape-key|escape-click|lock-message"])
         }
         return Envelope.build(ok: true, cmd: cmd, data: d, error: nil)
     }
@@ -215,10 +236,16 @@ final class IPCServer {
             ConfigStore.update { $0.escapeClickButton = value }
             EscapeMatcher.shared.refresh()
             return Envelope.build(ok: true, cmd: cmd, data: ["key": key, "value": value], error: nil)
+        case "lock-message":
+            let t = String(value.trimmingCharacters(in: .whitespacesAndNewlines).prefix(64))
+            ConfigStore.update { $0.lockMessage = t }   // 空串=清空(纯变暗)
+            NotificationCenter.default.post(name: .macStillLockChanged, object: nil,
+                userInfo: ["locked": StatusStore.shared.locked, "mode": StatusStore.shared.mode, "force": true])
+            return Envelope.build(ok: true, cmd: cmd, data: ["key": key, "value": t], error: nil)
         default:
             return Envelope.build(ok: false, cmd: cmd, data: nil,
                 error: ["code": "bad-key",
-                    "hint": "set 支持 unlock-word|password-required|standing-password|escape-key|escape-key-code|escape-click|escape-click-button"])
+                    "hint": "set 支持 unlock-word|password-required|standing-password|escape-key|escape-key-code|escape-click|escape-click-button|lock-message"])
         }
     }
 }

@@ -9,6 +9,7 @@ struct StillConfig: Codable {
     var escapeKeyCode: Int = 63                // 逃生键键码,63=fn
     var escapeClickEnabled: Bool = true        // 连击逃生:鼠标键×3
     var escapeClickButton: String = "right"    // left|right
+    var lockMessage: String = "勿动 · 机器锁定中"   // dimtext 样式居中文字(默认文案可改);空白=纯变暗不显示
 }
 
 enum ConfigStore {

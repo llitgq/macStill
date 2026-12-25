@@ -105,3 +105,4 @@ macstill config get|set <key> ...  # 解锁词/默认样式/超时上限/自启/
 - 2026-12-25 用户拍死:启动页用**完整版 SplashTemplate**(不用精简版);解锁词必须可在设置窗修改(默认 mac 仅为出厂值)。
 - 2026-12-25 用户拍死:密码类数据**不进 macOS 系统钥匙串**——解锁词只存 App 本地(数据存储决策 Keychain→App 本地文件 0600);单次密码本就仅内存,不变。
 - 2026-12-25 用户拍死:**不搞证书**(自签 cert/key 在钥匙串反复配不上对、信任设置也落不稳)→ 签名改道 **ad-hoc+固定 Designated Requirement**(锚 identifier com.macstill.app);gen_cert.sh/fix_identity.sh 已删。
+- 2026-12-26 用户拍死:样式四种 normal/dim/black/**dimtext(变暗+桌面居中文字)**,默认文案「勿动 · 机器锁定中」(config 可改,空白=纯变暗);锁解链路已三轮真测,M4 起不再重复锁解测试,样式连播人眼验收即可。
