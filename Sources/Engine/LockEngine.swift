@@ -17,8 +17,12 @@ final class LockEngine {
 
     func lock(password pw: String, mode: String, timeoutSec: Double, replace: Bool) -> Reply {
         let s = StatusStore.shared
-        guard !pw.isEmpty, pw.count <= 128 else {
-            return Reply(ok: false, code: "password-required", hint: "密码必填(1-128 字符,经 stdin)", data: [:])
+        let cfg = ConfigStore.current()
+        if cfg.passwordRequired || !pw.isEmpty {
+            guard !pw.isEmpty, pw.count <= 128 else {
+                return Reply(ok: false, code: "password-required",
+                    hint: "密码必填(1-128 字符,经 stdin);可用 config set password-required off 关闭", data: [:])
+            }
         }
         guard ["normal", "dim", "black"].contains(mode) else {
             return Reply(ok: false, code: "bad-mode", hint: "mode 仅 normal|dim|black", data: [:])
@@ -34,11 +38,12 @@ final class LockEngine {
         burnLock.unlock()
         s.locked = true
         s.mode = mode
-        s.passwordSet = true
+        s.passwordSet = !pw.isEmpty
         s.deadline = Date().addingTimeInterval(timeoutSec)
         epoch += 1
         armTimeout(timeoutSec, epoch: epoch)   // 到点超时自解锁
         UnlockMatcher.shared.reset(word: UnlockWordStore.load())
+        EscapeMatcher.shared.refresh()
         EventTapController.shared.captureLockPoint()
         if s.secureInput { Log.info("注意:Secure Input 激活中,物理键入可能收不到") }
         Log.info("锁定 mode=\(mode) timeout=\(Int(timeoutSec))s replace=\(replace);单次密码已收(仅内存)")
@@ -68,11 +73,10 @@ final class LockEngine {
         guard StatusStore.shared.locked else {
             return Reply(ok: false, code: "not-locked", hint: "当前未锁定", data: ["locked": false])
         }
-        guard passwordMatches(pw) else {
-            Log.info("密码解锁失败(密码不焚毁,锁定保持)")
-            return Reply(ok: false, code: "wrong-password", hint: "单次密码不符", data: ["locked": true])
-        }
-        return unlock(reason: "单次密码")
+        if passwordMatches(pw) { return unlock(reason: "单次密码") }
+        if ConfigStore.verifyStandingPassword(pw) { return unlock(reason: "常驻密码") }
+        Log.info("密码解锁失败(密码不焚毁,锁定保持)")
+        return Reply(ok: false, code: "wrong-password", hint: "单次密码/常驻密码均不符", data: ["locked": true])
     }
 
     private func passwordMatches(_ input: String) -> Bool {

@@ -32,6 +32,17 @@ echo "$G2" | grep -q 'password-required' || fail "无密码 lock 应报 password
 "$PWD/dist/macstill" config set unlock-word mac >/dev/null
 G3="$("$PWD/dist/macstill" config get unlock-word 2>&1)"
 echo "$G3" | grep -q '"value":"mac"' || fail "config unlock-word 回读失败: $G3"
+"$PWD/dist/macstill" config set password-required off >/dev/null
+echo "$("$PWD/dist/macstill" config get password-required 2>&1)" | grep -q '"value":false' || fail "password-required off 回读失败"
+"$PWD/dist/macstill" config set password-required on >/dev/null
+echo "$("$PWD/dist/macstill" config get password-required 2>&1)" | grep -q '"value":true' || fail "password-required on 回读失败"
+printf 'smoke-stand' | "$PWD/dist/macstill" config set standing-password --password-stdin >/dev/null
+echo "$("$PWD/dist/macstill" config get standing-password 2>&1)" | grep -q '"value":true' || fail "常驻密码设置失败"
+"$PWD/dist/macstill" config clear standing-password >/dev/null
+echo "$("$PWD/dist/macstill" config get standing-password 2>&1)" | grep -q '"value":false' || fail "常驻密码清除失败"
+"$PWD/dist/macstill" config set escape-click-button left >/dev/null
+echo "$("$PWD/dist/macstill" config get escape-click 2>&1)" | grep -q '"button":"left"' || fail "escape-click-button 回读失败"
+"$PWD/dist/macstill" config set escape-click-button right >/dev/null
 "$PWD/dist/macstill" selftest --what tapdisable >/dev/null
 sleep 4
 tail -30 "$LOG" 2>/dev/null | grep -q "心跳:tap 已重新启用" || fail "心跳重挂未生效(见日志)"

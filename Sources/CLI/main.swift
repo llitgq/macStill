@@ -14,7 +14,7 @@ func envelopeFail(_ cmd: String, _ code: String, _ hint: String) -> Never {
 
 guard let cmd = args.first, !cmd.hasPrefix("--") else {
     envelopeFail("", "usage",
-        "用法: macstill lock --mode dim --timeout 30m --password-stdin | unlock [--password-stdin] | status | config get|set unlock-word [值]")
+        "用法: macstill lock --mode dim --timeout 30m --password-stdin | unlock [--password-stdin] | status | config get|set|clear <key> [值];key: unlock-word|password-required|standing-password(密码走 --password-stdin)|escape-key|escape-key-code|escape-click|escape-click-button")
 }
 
 var flags: [String: Any] = [:]
@@ -35,12 +35,8 @@ while i < args.count {
     }
 }
 
-// lock 本地预处理:密码非空校验 + --timeout 90s|30m|2h → timeoutSec(秒数)
+// lock 本地预处理:--timeout 90s|30m|2h → timeoutSec(秒数);密码可不带,是否必填由 App 侧 password-required 决定
 if cmd == "lock" {
-    let pw = flags["password"] as? String ?? ""
-    guard !pw.isEmpty else {
-        envelopeFail("lock", "password-required", "密码必须经 --password-stdin 从标准输入给出,且不能为空")
-    }
     let tv = (flags["timeout"] as? String) ?? "2h"
     let digits = tv.prefix(while: { $0.isNumber })
     let unit = String(tv.dropFirst(digits.count))

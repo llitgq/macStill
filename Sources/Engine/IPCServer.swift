@@ -128,26 +128,97 @@ final class IPCServer {
         return Envelope.build(ok: false, cmd: cmd, data: nil, error: ["code": r.code, "hint": r.hint])
     }
 
-    /// config:get/set unlock-word(解锁词,App 本地文件 0600)
+    /// config:get/set/clear — all|unlock-word|password-required|standing-password|escape-key|escape-click(设置块)
     private static func configReply(cmd: String, flags: [String: Any]) -> Data {
         let op = flags["op"] as? String ?? ""
         let key = flags["key"] as? String ?? ""
-        guard key == "unlock-word" else {
+        if op == "get" { return configGet(cmd: cmd, key: key) }
+        if op == "clear", key == "standing-password" {
+            _ = ConfigStore.clearStandingPassword()
+            Log.info("常驻密码已清除")
+            return Envelope.build(ok: true, cmd: cmd, data: ["key": key, "set": false], error: nil)
+        }
+        if op == "set" { return configSet(cmd: cmd, key: key, flags: flags) }
+        return Envelope.build(ok: false, cmd: cmd, data: nil, error: ["code": "bad-op", "hint": "op=get|set|clear"])
+    }
+
+    private static func configGet(cmd: String, key: String) -> Data {
+        let c = ConfigStore.current()
+        let d: [String: Any]
+        switch key {
+        case "unlock-word":
+            d = ["key": key, "value": UnlockWordStore.load()]
+        case "all":
+            d = ["passwordRequired": c.passwordRequired,
+                 "standingPasswordSet": c.standingPasswordHash != nil,
+                 "escapeKeyEnabled": c.escapeKeyEnabled,
+                 "escapeKeyCode": c.escapeKeyCode,
+                 "escapeClickEnabled": c.escapeClickEnabled,
+                 "escapeClickButton": c.escapeClickButton]
+        case "password-required":
+            d = ["key": key, "value": c.passwordRequired]
+        case "standing-password":
+            d = ["key": key, "value": c.standingPasswordHash != nil]
+        case "escape-key":
+            d = ["key": key, "enabled": c.escapeKeyEnabled, "keyCode": c.escapeKeyCode]
+        case "escape-click":
+            d = ["key": key, "enabled": c.escapeClickEnabled, "button": c.escapeClickButton]
+        default:
             return Envelope.build(ok: false, cmd: cmd, data: nil,
-                error: ["code": "bad-key", "hint": "config 当前支持 unlock-word"])
+                error: ["code": "bad-key",
+                    "hint": "get 支持 all|unlock-word|password-required|standing-password|escape-key|escape-click"])
         }
-        if op == "get" {
-            return Envelope.build(ok: true, cmd: cmd, data: ["key": key, "value": UnlockWordStore.load()], error: nil)
+        return Envelope.build(ok: true, cmd: cmd, data: d, error: nil)
+    }
+
+    private static func configSet(cmd: String, key: String, flags: [String: Any]) -> Data {
+        let value = flags["value"] as? String ?? ""
+        func bad(_ hint: String) -> Data {
+            Envelope.build(ok: false, cmd: cmd, data: nil, error: ["code": "bad-value", "hint": hint])
         }
-        if op == "set" {
-            guard UnlockWordStore.save(flags["value"] as? String ?? "") else {
-                return Envelope.build(ok: false, cmd: cmd, data: nil,
-                    error: ["code": "bad-value", "hint": "解锁词须 1-32 字符"])
-            }
+        switch key {
+        case "unlock-word":
+            guard UnlockWordStore.save(value) else { return bad("解锁词须 1-32 字符") }
             UnlockMatcher.shared.reset(word: UnlockWordStore.load())
             Log.info("解锁词已更新(本地 0600)")
             return Envelope.build(ok: true, cmd: cmd, data: ["key": key, "value": UnlockWordStore.load()], error: nil)
+        case "password-required":
+            guard ["on", "off"].contains(value) else { return bad("值须 on|off") }
+            ConfigStore.update { $0.passwordRequired = value == "on" }
+            Log.info("password-required=\(value)")
+            return Envelope.build(ok: true, cmd: cmd, data: ["key": key, "value": value == "on"], error: nil)
+        case "standing-password":
+            guard let pw = flags["password"] as? String, !pw.isEmpty else {
+                return Envelope.build(ok: false, cmd: cmd, data: nil,
+                    error: ["code": "password-required", "hint": "常驻密码经 --password-stdin 给出(1-128 字符)"])
+            }
+            guard ConfigStore.setStandingPassword(pw) else { return bad("常驻密码 1-128 字符") }
+            Log.info("常驻密码已更新(仅存 SHA-256)")
+            return Envelope.build(ok: true, cmd: cmd, data: ["key": key, "set": true], error: nil)
+        case "escape-key":
+            guard ["on", "off"].contains(value) else { return bad("值须 on|off") }
+            ConfigStore.update { $0.escapeKeyEnabled = value == "on" }
+            EscapeMatcher.shared.refresh()
+            return Envelope.build(ok: true, cmd: cmd, data: ["key": key, "value": value == "on"], error: nil)
+        case "escape-key-code":
+            guard let n = Int(value), n >= 0, n <= 255 else { return bad("键码须 0-255(63=fn)") }
+            ConfigStore.update { $0.escapeKeyCode = n }
+            EscapeMatcher.shared.refresh()
+            return Envelope.build(ok: true, cmd: cmd, data: ["key": key, "value": n], error: nil)
+        case "escape-click":
+            guard ["on", "off"].contains(value) else { return bad("值须 on|off") }
+            ConfigStore.update { $0.escapeClickEnabled = value == "on" }
+            EscapeMatcher.shared.refresh()
+            return Envelope.build(ok: true, cmd: cmd, data: ["key": key, "value": value == "on"], error: nil)
+        case "escape-click-button":
+            guard ["left", "right"].contains(value) else { return bad("值须 left|right") }
+            ConfigStore.update { $0.escapeClickButton = value }
+            EscapeMatcher.shared.refresh()
+            return Envelope.build(ok: true, cmd: cmd, data: ["key": key, "value": value], error: nil)
+        default:
+            return Envelope.build(ok: false, cmd: cmd, data: nil,
+                error: ["code": "bad-key",
+                    "hint": "set 支持 unlock-word|password-required|standing-password|escape-key|escape-key-code|escape-click|escape-click-button"])
         }
-        return Envelope.build(ok: false, cmd: cmd, data: nil, error: ["code": "bad-op", "hint": "op=get|set"])
     }
 }

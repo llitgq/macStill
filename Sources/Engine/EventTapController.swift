@@ -1,4 +1,4 @@
-// Engine 事件 tap 生命周期:双授权→挂 tap(后台线程)→心跳自愈;锁定中吞物理+光标锚点回拉/隐藏/放行魔数
+// Engine 事件 tap 生命周期:双授权→挂 tap(后台线程)→心跳自愈;锁定中吞物理+光标锚点回拉/隐藏+连击逃生/放行魔数
 import CoreGraphics
 import ApplicationServices
 import Foundation
@@ -19,21 +19,6 @@ final class EventTapController {
     private static var lastSwallow = Date()
     private static var lockPoint: CGPoint?   // 锁定瞬间光标锚点:mouseMoved/拖拽回拉钉死(吞事件拦不住 WS 直驱位移)
     private static var cursorHidden = false  // 锁定中隐藏光标:回拉竞速差那一下残动不可见
-    private static var fnIsDown = false
-    private static var fnCount = 0
-    private static var fnLast = Date.distantPast
-
-    /// fn 键 down 判定:flagsChanged down/up 交替翻转;1.2 秒内 3 次 down → true(逃生)
-    private static func fnDownTap() -> Bool {
-        fnIsDown.toggle()
-        guard fnIsDown else { return false }
-        let now = Date()
-        if now.timeIntervalSince(fnLast) > 1.2 { fnCount = 0 }
-        fnLast = now
-        fnCount += 1
-        Log.info("fn tap n=\(fnCount)")
-        return fnCount >= 3
-    }
     private static var systemDisabled = false   // tapDisabled 回调置位,心跳据此重挂
 
     private static let pointLock = NSLock()
@@ -156,9 +141,12 @@ final class EventTapController {
                     _ = LockEngine.shared.unlock(reason: "键入解锁词")   // 命中即解锁(本事件仍吞)
                 }
                 if physical, type == .flagsChanged,
-                   event.getIntegerValueField(.keyboardEventKeycode) == 63,   // kVK_Function=fn
-                   Self.fnDownTap() {
-                    _ = LockEngine.shared.unlock(reason: "fn 三连击")
+                   EscapeMatcher.shared.recordKey(keyCode: Int(event.getIntegerValueField(.keyboardEventKeycode))) {
+                    _ = LockEngine.shared.unlock(reason: "连击逃生(键×3)")
+                }
+                if physical, type == .leftMouseDown || type == .rightMouseDown,
+                   EscapeMatcher.shared.recordClick(button: type == .leftMouseDown ? "left" : "right") {
+                    _ = LockEngine.shared.unlock(reason: "连击逃生(鼠标×3)")
                 }
                 let bk = bucket(type)
                 if physical, bk == "mouse", let p = pointLock.withLock({ lockPoint }) {
