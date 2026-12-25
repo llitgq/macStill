@@ -1,0 +1,35 @@
+#!/bin/bash
+# 冒烟红绿灯(每片必跑):构建→架构守护→启动→机械检查→退出;绝不触发真锁
+set -u
+cd "$(dirname "$0")/.."
+LOG="$HOME/Library/Logs/macStill/app.log"
+
+fail() { echo "SMOKE-RED: $1"; exit 1; }
+
+./build.sh > /tmp/macstill-build.log 2>&1 || { tail -20 /tmp/macstill-build.log; fail "构建失败"; }
+echo "[1/5] 构建绿灯"
+
+if [ "$(find Sources -name '*.swift' | wc -l | tr -d ' ')" -gt 8 ]; then
+  ./scripts/check_deps.sh > /dev/null || fail "架构守护红灯(跑 scripts/check_deps.sh 看详情)"
+fi
+echo "[2/5] 架构守护绿灯"
+
+pkill -x macStill 2>/dev/null && sleep 1
+rm -f "$LOG"
+"$PWD/dist/macStill.app/Contents/MacOS/macStill" &
+APP_PID=$!
+sleep 3
+kill -0 "$APP_PID" 2>/dev/null || fail "进程未存活"
+echo "[3/5] 进程存活"
+
+tail -50 "$LOG" 2>/dev/null | grep -q "IPC listening" || fail "IPC 未监听"
+tail -50 "$LOG" 2>/dev/null | grep -q "tap mounted\|授权等待中\|tap 挂载失败" || fail "日志无 tap 状态行"
+OUT="$("$PWD/dist/macstill" status 2>&1)"
+echo "$OUT" | grep -q '"ok" : true\|"ok":true' || fail "CLI status 失败: $OUT"
+echo "[4/5] IPC+CLI 绿灯"
+
+kill -TERM "$APP_PID" 2>/dev/null
+sleep 1
+kill -0 "$APP_PID" 2>/dev/null && fail "退出失败(残留进程)"
+echo "[5/5] 退出干净"
+echo "SMOKE-GREEN"

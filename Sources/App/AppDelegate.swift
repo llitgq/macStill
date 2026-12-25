@@ -1,0 +1,20 @@
+// App 装配根:日志→IPC→tap→菜单栏;只做装配,不含业务
+import AppKit
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let ipc = IPCServer()
+    private let tap = EventTapController()
+    private let bar = MenuBarUI()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        Log.boot()
+        Log.info("macStill 启动 v\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")")
+        ipc.start()
+        tap.start()
+        bar.install()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        Log.info("macStill 退出")
+    }
+}
