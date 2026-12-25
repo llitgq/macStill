@@ -18,7 +18,9 @@ swiftc -O -o "$APP/Contents/MacOS/macStill" \
   Sources/Engine/LockEngine.swift \
   Sources/Core/Log.swift \
   Sources/Core/StatusStore.swift \
-  Sources/Core/IPCPath.swift
+  Sources/Core/IPCPath.swift \
+  Sources/Core/UnlockWordStore.swift \
+  Sources/Engine/UnlockMatcher.swift
 
 swiftc -O -o dist/macstill \
   Sources/CLI/main.swift \

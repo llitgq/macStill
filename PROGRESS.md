@@ -9,15 +9,20 @@
 - 2026-12-25 M1 完成:骨架冒烟 5 关绿灯;修 NSStatusItem 早建崩溃(AppDelegate 属性改 lazy);双授权落地 tap mounted;物理键盘+鼠标事件实收(keyDown src=1、鼠标 114 条/2s,观察模式只记录);smoke 启动改走 open(直接 exec 无 Aqua 引导必崩)
 - 2026-12-25 M2-1 完成:lock/unlock 全链(LockEngine 新文件:密码仅内存/解锁即焚/--replace 换密/24h 上限;tap 物理吞/魔数放行/严格吞无标记;CLI 密码走 stdin);**真锁实证**:锁定中 Agent 魔数 keyDown 放行送达(magic=true 进日志)、无标记合成零日志被吞、解锁即焚 passwordSet=false;smoke 增锁链守卫(永不真锁)
 - 2026-12-25 M2-2 完成:**超时自解**(epoch 防换锁竞态;12s 真锁到点自开+焚密,日志「超时自动解锁」)/**pkill 逃生**(真测:进程死=全解锁,重启后状态健康)/**心跳重挂**(模拟禁用→1.2s 自愈;进 smoke 常检闸门);`selftest --what tapdisable` 为自检专用命令
+- 2026-12-25 M3 完成:**解锁词全链**(UnlockWordStore 本地文件 0600+UnlockMatcher UCKeyTranslate 逐键匹配;config set/get 回读;真测:物理键入 mac 命中解锁,全程 12s)/单次密码 stdin 校验即焚(错拒保持锁定不焚毁,真测)/**光标冻结真洞修复**:Sequoia 光标由 WindowServer 直驱,吞 mouseMoved 拦不住位移→锁定瞬间记锚点+每条移动/拖拽事件 CGWarpMouseCursorPosition 回拉+锁定中隐藏光标(残动不可见)+心跳兜底恢复;吞事件分类计数 key/mouse/click/scroll;tap 挪后台 RunLoop(鼠标洪峰不再卡主线程,用户确认卡顿消失);Secure Input 探测字段(dlsym);真测:鼠标拖不动/一动不动,人验通过
+- fn×3 本片未真测(测试窗口 key=0,用户实际操作是点鼠标 34 次被全吞)——按新需求并入「逃生可配置」重做后一并真测
 
 ## 进行中
 
-- M3 三种解锁:解锁词匹配(UCKeyTranslate+大小写不敏感+本地存储 0600);单次密码 stdin 校验即焚;fn×3 逃生;Secure Input 探测
+- 设置块(M5 引擎部分前置,用户 2026-12-25 提需求):常驻密码(一直有效,App 本地存 hash 0600,不进钥匙串)/一次性密码可开关(passwordRequired off 时锁定可不设密)/连击逃生可配置(某键×3、鼠标左/右键×3,均可开关可自定义)
 
 ## 下一步
 
-- M3 第一片:解锁词全链(本地存储读写+tap 内逐键匹配+命中即解锁)
-- M3 第二片:单次密码校验路径+fn×3 逃生+Secure Input 探测
+- 设置块落地:新文件 Core/ConfigStore.swift(config.json 0600)+ Engine/EscapeMatcher.swift(fnDownTap 泛化:键×3+鼠标键×3,1.2s 窗口可配置);IPC/CLI config 扩展;一场真测覆盖 fn×3+鼠标三连点+无密码锁定
+- M4 浮层三样式(normal/dim/black;sharingType=.none 硬验收:锁定中截图必见真实桌面;多屏全空间;peek 人眼放亮)
+- M5 设置窗 UI(解锁词/常驻密码/开关们可视化)
+- M6 启动页(完整版 SplashTemplate)+关于页(AboutTemplate)三件联编
+- M7 发布:README/LICENSE/截图、GitHub+Gitee(icloud-codehub)、icloud-macctl SKILL.md 落「锁定模式」协议节
 
 ## 已知坑
 

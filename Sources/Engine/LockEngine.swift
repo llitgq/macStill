@@ -38,11 +38,14 @@ final class LockEngine {
         s.deadline = Date().addingTimeInterval(timeoutSec)
         epoch += 1
         armTimeout(timeoutSec, epoch: epoch)   // 到点超时自解锁
+        UnlockMatcher.shared.reset(word: UnlockWordStore.load())
+        EventTapController.shared.captureLockPoint()
+        if s.secureInput { Log.info("注意:Secure Input 激活中,物理键入可能收不到") }
         Log.info("锁定 mode=\(mode) timeout=\(Int(timeoutSec))s replace=\(replace);单次密码已收(仅内存)")
         return Reply(ok: true, code: "", hint: "", data: ["locked": true, "mode": mode, "timeoutSec": Int(timeoutSec)])
     }
 
-    func unlock() -> Reply {
+    func unlock(reason: String = "经 IPC") -> Reply {
         let s = StatusStore.shared
         guard s.locked else {
             return Reply(ok: false, code: "not-locked", hint: "当前未锁定", data: ["locked": false])
@@ -55,8 +58,27 @@ final class LockEngine {
         s.mode = ""
         s.passwordSet = false
         s.deadline = nil
-        Log.info("解锁(经 IPC);单次密码已焚毁")
+        EventTapController.shared.clearLockPoint()
+        Log.info("解锁(\(reason));单次密码已焚毁")
         return Reply(ok: true, code: "", hint: "", data: ["locked": false])
+    }
+
+    /// 单次密码校验解锁:符即解锁并焚毁;不符保持锁定
+    func unlock(password pw: String) -> Reply {
+        guard StatusStore.shared.locked else {
+            return Reply(ok: false, code: "not-locked", hint: "当前未锁定", data: ["locked": false])
+        }
+        guard passwordMatches(pw) else {
+            Log.info("密码解锁失败(密码不焚毁,锁定保持)")
+            return Reply(ok: false, code: "wrong-password", hint: "单次密码不符", data: ["locked": true])
+        }
+        return unlock(reason: "单次密码")
+    }
+
+    private func passwordMatches(_ input: String) -> Bool {
+        burnLock.lock()
+        defer { burnLock.unlock() }
+        return !password.isEmpty && input == password
     }
 
     // MARK: 超时自解锁(M2-2)
@@ -87,6 +109,7 @@ final class LockEngine {
         s.passwordSet = false
         s.deadline = nil
         cancelTimeout()
+        EventTapController.shared.clearLockPoint()
         Log.info("超时自动解锁;单次密码已焚毁")
     }
 }

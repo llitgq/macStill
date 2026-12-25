@@ -14,7 +14,7 @@ func envelopeFail(_ cmd: String, _ code: String, _ hint: String) -> Never {
 
 guard let cmd = args.first, !cmd.hasPrefix("--") else {
     envelopeFail("", "usage",
-        "用法: macstill <lock|unlock|status|peek|config> [--key value ...];密码走 --password-stdin(读标准输入,不进 argv)")
+        "用法: macstill lock --mode dim --timeout 30m --password-stdin | unlock [--password-stdin] | status | config get|set unlock-word [值]")
 }
 
 var flags: [String: Any] = [:]
@@ -49,6 +49,14 @@ if cmd == "lock" {
     }
     flags["timeoutSec"] = Int(v * (unit == "m" ? 60 : unit == "h" ? 3600 : 1))
     flags.removeValue(forKey: "timeout")
+}
+
+// config 本地预处理:位置参数 op/key/value → flags(config get unlock-word | config set unlock-word mac)
+if cmd == "config" {
+    let rest = Array(args.dropFirst())
+    flags["op"] = rest.first ?? ""
+    flags["key"] = rest.count > 1 ? rest[1] : ""
+    if rest.count > 2 { flags["value"] = rest[2] }
 }
 
 let fd = socket(AF_UNIX, SOCK_STREAM, 0)

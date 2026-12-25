@@ -88,12 +88,15 @@ final class IPCServer {
                 "passwordSet": s.passwordSet,
                 "remainingSec": s.deadline.map { max(0, Int($0.timeIntervalSinceNow)) } ?? NSNull(),
                 "strictMode": s.strictMode,
+                "secureInput": s.secureInput,
                 "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0",
             ], error: nil)
         case "lock":
             return lockReply(cmd: cmd, flags: flags)
         case "unlock":
-            return unlockReply(cmd: cmd)
+            return unlockReply(cmd: cmd, flags: flags)
+        case "config":
+            return configReply(cmd: cmd, flags: flags)
         case "selftest":
             guard (flags["what"] as? String) == "tapdisable" else {
                 return Envelope.build(ok: false, cmd: cmd, data: nil,
@@ -118,9 +121,33 @@ final class IPCServer {
         return Envelope.build(ok: false, cmd: cmd, data: nil, error: ["code": r.code, "hint": r.hint])
     }
 
-    private static func unlockReply(cmd: String) -> Data {
-        let r = LockEngine.shared.unlock()
+    private static func unlockReply(cmd: String, flags: [String: Any]) -> Data {
+        let pw = flags["password"] as? String ?? ""
+        let r = pw.isEmpty ? LockEngine.shared.unlock() : LockEngine.shared.unlock(password: pw)
         if r.ok { return Envelope.build(ok: true, cmd: cmd, data: r.data, error: nil) }
         return Envelope.build(ok: false, cmd: cmd, data: nil, error: ["code": r.code, "hint": r.hint])
+    }
+
+    /// config:get/set unlock-word(解锁词,App 本地文件 0600)
+    private static func configReply(cmd: String, flags: [String: Any]) -> Data {
+        let op = flags["op"] as? String ?? ""
+        let key = flags["key"] as? String ?? ""
+        guard key == "unlock-word" else {
+            return Envelope.build(ok: false, cmd: cmd, data: nil,
+                error: ["code": "bad-key", "hint": "config 当前支持 unlock-word"])
+        }
+        if op == "get" {
+            return Envelope.build(ok: true, cmd: cmd, data: ["key": key, "value": UnlockWordStore.load()], error: nil)
+        }
+        if op == "set" {
+            guard UnlockWordStore.save(flags["value"] as? String ?? "") else {
+                return Envelope.build(ok: false, cmd: cmd, data: nil,
+                    error: ["code": "bad-value", "hint": "解锁词须 1-32 字符"])
+            }
+            UnlockMatcher.shared.reset(word: UnlockWordStore.load())
+            Log.info("解锁词已更新(本地 0600)")
+            return Envelope.build(ok: true, cmd: cmd, data: ["key": key, "value": UnlockWordStore.load()], error: nil)
+        }
+        return Envelope.build(ok: false, cmd: cmd, data: nil, error: ["code": "bad-op", "hint": "op=get|set"])
     }
 }
