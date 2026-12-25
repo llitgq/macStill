@@ -29,7 +29,10 @@ G1="$("$PWD/dist/macstill" unlock 2>&1)"
 echo "$G1" | grep -q 'not-locked' || fail "未锁时 unlock 应报 not-locked: $G1"
 G2="$("$PWD/dist/macstill" lock --mode dim 2>&1)"
 echo "$G2" | grep -q 'password-required' || fail "无密码 lock 应报 password-required: $G2"
-echo "[4/5] IPC+CLI+锁链守卫绿灯(永不真锁)"
+"$PWD/dist/macstill" selftest --what tapdisable >/dev/null
+sleep 4
+tail -30 "$LOG" 2>/dev/null | grep -q "心跳:tap 已重新启用" || fail "心跳重挂未生效(见日志)"
+echo "[4/5] IPC+CLI+锁链守卫+自愈绿灯(永不真锁)"
 
 pkill -TERM -x macStill 2>/dev/null
 sleep 1

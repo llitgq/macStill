@@ -94,6 +94,13 @@ final class IPCServer {
             return lockReply(cmd: cmd, flags: flags)
         case "unlock":
             return unlockReply(cmd: cmd)
+        case "selftest":
+            guard (flags["what"] as? String) == "tapdisable" else {
+                return Envelope.build(ok: false, cmd: cmd, data: nil,
+                    error: ["code": "bad-what", "hint": "selftest 仅支持 what=tapdisable"])
+            }
+            EventTapController.shared.simulateDisable()
+            return Envelope.build(ok: true, cmd: cmd, data: ["scheduled": true], error: nil)
         default:
             return Envelope.build(ok: false, cmd: cmd, data: nil,
                 error: ["code": "not-implemented", "hint": "支持 status|lock|unlock"])

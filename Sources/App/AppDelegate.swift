@@ -3,7 +3,7 @@ import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let ipc = IPCServer()
-    private let tap = EventTapController()
+    private let tap = EventTapController.shared
     private lazy var bar = MenuBarUI()  // lazy:NSStatusItem 必须等 App 连上 WindowServer 再建(didFinishLaunching 首次取用)
 
     func applicationDidFinishLaunching(_ notification: Notification) {

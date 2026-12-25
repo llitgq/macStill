@@ -7,6 +7,9 @@ final class EventTapController {
     /// 与 icloud-macctl act.py 约定的魔数(mactl),勿改
     static let magic: Int64 = 0x6D_61_63_74_6C
 
+    static let shared = EventTapController()
+    private init() {}
+
     private var tap: CFMachPort?
     private var heartbeat: Timer?
     private static var mouseCount = 0
@@ -66,6 +69,19 @@ final class EventTapController {
         Log.info("tap mounted(动态:未锁只记录;锁定中吞物理/放行魔数)")
     }
 
+    /// 自检:模拟系统禁用 tap,验证心跳自愈链路(M2-2);真实 DisabledByTimeout 由系统触发走同一条恢复路
+    func simulateDisable() {
+        guard tap != nil else {
+            StatusStore.shared.tapMounted = false
+            Log.error("自检失败:tap 未挂载(无授权?)")
+            return
+        }
+        StatusStore.shared.tapMounted = false
+        EventTapController.systemDisabled = true
+        CGEvent.tapEnable(tap: tap!, enable: false)
+        Log.error("自检:tap 已模拟禁用,等心跳重挂")
+    }
+
     /// 回调:false=吞。锁定中:物理(src=HID)一律吞;无魔数合成事件按严格模式吞;fn×3 逃生 M2-2 接入吞前判定
     private static func observe(type: CGEventType, event: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
@@ -114,6 +130,7 @@ final class EventTapController {
                 if EventTapController.systemDisabled, let t = self.tap {
                     CGEvent.tapEnable(tap: t, enable: true)
                     EventTapController.systemDisabled = false
+                    StatusStore.shared.tapMounted = true
                     Log.info("心跳:tap 已重新启用")
                 }
             }
