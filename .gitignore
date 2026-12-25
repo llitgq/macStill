@@ -1,6 +1,5 @@
 dist/
 .DS_Store
-scripts/signing-identity.txt
 *.p12
 *.pem
 *.key

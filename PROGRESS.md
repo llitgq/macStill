@@ -4,22 +4,21 @@
 
 ## 已完成
 
-- 2026-12-25 S0/S1:调研闭合(control-mac-调研报告 §九),一页纸批准并三度改道(浮层不进截图;启动页完整版;解锁词必须可设)
 - 2026-12-25 M0a:git init、项目规则 CLAUDE.md、本文件、证书脚本
+- 2026-12-25 M0b 完成:签名改道 **ad-hoc+固定 DR**(`=designated => identifier com.macstill.app`);实证重建后授权保留(新二进制启动即 listen=true 无重弹);gen_cert.sh/fix_identity.sh 删
+- 2026-12-25 M1 完成:骨架冒烟 5 关绿灯;修 NSStatusItem 早建崩溃(AppDelegate 属性改 lazy);双授权落地 tap mounted;物理键盘+鼠标事件实收(keyDown src=1、鼠标 114 条/2s,观察模式只记录);smoke 启动改走 open(直接 exec 无 Aqua 引导必崩)
 
 ## 进行中
 
-- M0b **受阻**:自签证书已进钥匙串(cert+key),但缺「信任设置」未成 identity——`security add-trusted-cert` 被自动安全策略拦下,等用户批准该调用,或手动在 钥匙串访问→证书→显示简介→信任→代码签名 设为始终信任
-- M1 行走骨架:**代码全部就绪**,编译验证中;冒烟绿灯待证书就绪后跑(避免 ad-hoc 授权浪费)
+- M2 锁定核心:lock/unlock/status 全链;物理吞/魔数放行/严格模式;pkill 逃生;超时自解锁;心跳重挂
 
 ## 下一步
 
-- 证书 identity 就绪 → 用固定身份重建 → 首启引导双授权(输入监控+辅助功能)→ smoke.sh 绿灯 → commit M1
-- M2 锁定核心:物理吞/魔数放行/严格模式/pkill 逃生/超时自解锁/心跳重挂
+- M2 第一片:lock/unlock/status 全链路(物理事件吞掉,Agent 魔数事件放行)
+- M2 第二片:逃生三重(fn×3/pkill/超时自解锁)+心跳重挂
 
 ## 已知坑
 
-- 本机仅 CommandLineTools(无 Xcode),openssl 为 LibreSSL(证书参数用 config 文件,不用 -addext)
-- PATH 上的 openssl 是 miniconda 的 OpenSSL 3.x:默认 AES p12,`security import` 读不了(MAC verification failed)——gen_cert.sh 已固定用 -macalg sha1 + PBE-SHA1-3DES
-- 自签证书走 CLI 导入后钥匙串里 cert+key 都在,但 `find-identity` 仍 0:缺信任设置;自签必须进信任才成可用 codesigning identity
-- EventTap 需「输入监控 + 辅助功能」双授权;无权限时 tap 静默无效,M1 骨架启动即引导授权并心跳轮询补挂
+- ad-hoc+固定 DR 实证有效(2026-12-25 重建后授权保留无重弹);无证书路线已定,勿再走 gen_cert 回头路
+- GUI App 二进制不能在无 Aqua 引导的 shell 里直接 exec(CGSConnectionByID 断言崩)——一律 `open`(LaunchServices)拉起;NSStatusItem 必须在 applicationDidFinishLaunching 里建(AppDelegate 属性 lazy)
+- EventTap 需「输入监控 + 辅助功能」双授权;无权限时 tap 静默无效,启动即引导授权并心跳轮询补挂

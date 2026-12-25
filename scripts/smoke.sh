@@ -16,10 +16,9 @@ echo "[2/5] 架构守护绿灯"
 
 pkill -x macStill 2>/dev/null && sleep 1
 rm -f "$LOG"
-"$PWD/dist/macStill.app/Contents/MacOS/macStill" &
-APP_PID=$!
+open "$PWD/dist/macStill.app" || fail "open 拉起失败(走 LaunchServices,兼容无 Aqua 引导的 shell)"
 sleep 3
-kill -0 "$APP_PID" 2>/dev/null || fail "进程未存活"
+pgrep -x macStill >/dev/null || fail "进程未存活"
 echo "[3/5] 进程存活"
 
 tail -50 "$LOG" 2>/dev/null | grep -q "IPC listening" || fail "IPC 未监听"
@@ -28,8 +27,8 @@ OUT="$("$PWD/dist/macstill" status 2>&1)"
 echo "$OUT" | grep -q '"ok" : true\|"ok":true' || fail "CLI status 失败: $OUT"
 echo "[4/5] IPC+CLI 绿灯"
 
-kill -TERM "$APP_PID" 2>/dev/null
+pkill -TERM -x macStill 2>/dev/null
 sleep 1
-kill -0 "$APP_PID" 2>/dev/null && fail "退出失败(残留进程)"
+pgrep -x macStill >/dev/null && fail "退出失败(残留进程)"
 echo "[5/5] 退出干净"
 echo "SMOKE-GREEN"
