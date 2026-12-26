@@ -16,7 +16,9 @@
 
 - 2026-12-26 菜单栏图标 logo 化 已提交(commit f36e41d,4 文件 +58/-6,用户眼验「可以」):用户发现标题栏还在用 SF Symbol 锁形图标没用 logo,拍板换;新文件 UI/StatusIconFactory.swift——选定 GIF 截帧 logo 为底,三态区分=锁定右下白圆黑锁角标/异常红警示角标/正常纯 logo,isTemplate=false 彩色上栏(模板化会糊成实心块),三态合成缓存复用(2s 对账),logo 缺失降级回 SF Symbol 三态;MenuBarUI refreshIcon 接工厂;smoke 五关绿
 
-## 过程条目(均已提交:2314647 M6+超时拆除、62348f5 M5 全量;全部仅本地未推送)
+## 过程条目(均已提交并推送 GitHub+Gitee 双站;两站远端 main=9a1ccfb 实证一致)
+
+- **M7 全流程已交付(2026-12-26,用户拍板「全流程开工」+MIT+GIF「原样分发」)**:①菜单栏图标 logo 化 f36e41d(用户发现遗漏,StatusIconFactory 三态合成缓存)②M7 本地件 1b98c72(README 顺手风全文+MIT LICENSE+AppIcon.icns+make_dmg.sh+assets 素材 9 件)③M7-2 9a1ccfb:AI hero 配图(imagehub Flare 16:9 出图,首版含 Apple logo 弃用,无商标版入库)+README 顶部嵌 hero+根目录 icon.png(512×512 收录项)④icloud-macctl SKILL.md 增「§7 锁定模式」协议节(锁前验 status/密码 stdin/black 预排 peek/五路解锁/锁定无时限/红线)+§6 挂已落地指针⑤**GitHub llitgq/macStill 建仓**(gh,About 双语描述)+13 笔全历史推送(远端 head=9a1ccfb 与本地一致,ls-remote 实证)+收录自检四项绿(描述非空/非 fork/icon.png 在根/main 分支)+**Release v0.1.0 挂 DMG 17.8MB**(中文全说明)⑥**Gitee LLITGQ/macStill 网页建仓**(CDP 路线:令牌缺 projects scope API 401、网页登录态过期→用户在 CDP 窗口人工登录一次→表单五件自动填交)+公开 API 验描述入库+全历史推送 head 一致;README 的 gitee 链接小写路径 200 可用。**推网踩坑(同线路复发可抄作业)**:github.com 直连 TCP 通但 HTTP/2 framing 层断+线路闪断(DNS 轮换好 IP/黑洞 IP)——大包 HTTPS 推送必死(5 轮重试全灭、408 broken pipe);**可靠法=`git -c http.version=HTTP/1.1 push` 逐笔小包推(从老到新),第三笔起全过**(前两笔对象随包捎带);钉 IP(curloptResolve)方案被审批器拦,未用;SSH:443 端点超时不可用;uploads.github.com 传 17MB DMG 反而单次过。CDP 浏览器:日常 Chrome 在跑无 CDP 时,boot.mjs 的 open 传参无效按设计停手——「明确指示」分支=直接二进制拉起第二实例(--user-data-dir=chrome-hermes-profile,9222 回环,窗口放外接屏),实测就绪
 
 - 2026-12-26 拆除超时自动解锁(用户拍板「不解锁就要一直锁着」——到点自解=锁定方不知情时机器敞开,是安全洞):Engine 删 timeoutTimer/epoch/deadline 全链,lock 无时限;CLI `--timeout`、config `timeout-minutes`(get/set/all/hint)、status `remainingSec`、菜单「剩余 Xh Xm」、设置窗超时行、LockPickerPanel 传参一并移除;ConfigStore 删 timeoutMinutes(旧 config.json 残键 JSONDecoder 自动忽略,无需迁移);smoke 删 timeout-minutes 闸门与 TM0 快照/还原;方案一页纸「逃生三重」→「逃生双重」+改道记录 2026-12-26。逃生仍剩 fn×N(默认开,2-9 可设)/pkill/解锁词/单次密码/常驻密码;进程死=tap 消失=全解锁兜底不变。smoke 五关绿;探针:status 无 remainingSec、config get timeout-minutes 报 bad-key(新 hint 无 timeout-minutes)
 
@@ -37,7 +39,10 @@
 
 ## 下一步
 
-- M7 发布:README/LICENSE/截图、GitHub+Gitee 建仓(icloud-codehub;github.com/llitgq/macStill 现 404)、icloud-macctl SKILL.md 落「锁定模式」协议节(协议已变:lock 无 --timeout、status 无 remainingSec、锁定无时限)、双机授权清单(Mac mini 未授);GIF 版权决策(四张样式动图+启动页 017-上锁,发布打包前需用户拍板);遗留:commits 全部本地未推送(无指示不推)、钥匙串孤儿证书清理
+- 收录观察:GitHub 仓已具备收录三条件(根 icon.png/About 描述/非 fork),抓取器 ≤24h 自动扫,pushedAt 信号已就位,无需登记
+- Mac mini 双机授权清单(未授;TCC 归属锚=com.macstill.app 冻结)
+- 遗留小项:钥匙串孤儿证书清理
+- 双站同步纪律:后续提交 GitHub 主推+Gitee 镜像(gitee remote 已配;GitHub 大包必死,**逐笔 `git -c http.version=HTTP/1.1 push` 小包推**,见踩坑记录)
 
 ## 已知坑
 
