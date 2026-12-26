@@ -53,9 +53,11 @@ macStill 是菜单栏常驻的「物理锁」:一条命令把这台 Mac 的**物
 |:---:|:---:|:---:|:---:|
 | ![](assets/style-normal.gif) | ![](assets/style-dim.gif) | ![](assets/style-black.gif) | ![](assets/style-dimtext.gif) |
 
-菜单栏与菜单(关于紧邻退出):
+菜单栏三态与菜单(风格化示意,AI 生成,与顶部 hero 同一质感;真实菜单与角标装上即见——锁定角标同样不进截图):
 
-<img src="assets/menu.png" width="280" alt="macStill 菜单">
+| 菜单栏三态图标(正常/锁定角标/异常警示) | 菜单展开 | 锁定角标 |
+|:---:|:---:|:---:|
+| <img src="assets/feature-tristate.png" width="280" alt="三态图标"> | <img src="assets/feature-menu.png" width="240" alt="菜单展开"> | <img src="assets/feature-badge.png" width="240" alt="锁定角标"> |
 
 ## 人机协作方式
 
@@ -112,7 +114,13 @@ Agent 侧完整协议(icloud-macctl 技能「锁定模式」节):锁前必验 `s
 
 ## 配套 Agent 技能
 
-本机已用 [icloud-macctl](https://github.com/llitgq/macStill#配套-agent-技能) 的话,SKILL.md 的「锁定模式」节就是完整操作协议:锁前验 status、锁定中五件套照常、密码 stdin、解锁词/逃生说明——Agent 无需理解实现即可安全配合。
+完整技能就在本仓 [`skill/`](skill/) 目录(icloud-macctl):操控 macOS 图形界面的全套感知与动作——按窗截图 / Vision OCR / AX 元素树 / 点击·输入·快捷键,键鼠事件走私有事件源+魔数 `0x6D6163746C`,天然穿透 macStill 锁定;其中「锁定模式」节就是与 macStill 配合的完整操作协议(锁前验 status、black 预排 / peek、密码 stdin、五路解锁说明)。安装到 Claude Code:
+
+```bash
+cp -r skill ~/.claude/skills/icloud-macctl
+```
+
+装好让 Agent 先跑一次 `preflight.sh`(四层红绿灯能力自检,GO 才开工);脚本零三方依赖(uv 现场拉 pyobjc),输出目录自动创建。
 
 ## 关于
 
