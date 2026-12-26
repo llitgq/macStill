@@ -47,6 +47,7 @@ cp resources/Info.plist "$APP/Contents/Info.plist"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 mkdir -p "$APP/Contents/Resources"
 cp resources/style-*.gif "$APP/Contents/Resources/"
+cp resources/AppIcon.icns "$APP/Contents/Resources/"   # M7:应用图标(选定 GIF 截帧 logo 生成)
 mkdir -p "$APP/Contents/Resources/assets"
 cp resources/assets/* "$APP/Contents/Resources/assets/"   # M6:启动页/关于页素材(头像/联系图标/收款码/样例动图)
 
