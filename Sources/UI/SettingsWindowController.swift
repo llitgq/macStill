@@ -1,4 +1,4 @@
-// UI 设置窗:常驻密码/逃生(次数可设 2-9)/默认样式/锁定文字/超时/自启/角标/快捷键可视化;改动即存即生效;常驻密码明文存 0600 本地(用户拍板),面板不留明文
+// UI 设置窗:常驻密码/逃生(次数可设 2-9)/默认样式/锁定文字/自启/角标/快捷键可视化;改动即存即生效;常驻密码明文存 0600 本地(用户拍板),面板不留明文
 import AppKit
 
 final class SettingsWindowController: NSObject, NSTextFieldDelegate {
@@ -17,7 +17,6 @@ final class SettingsWindowController: NSObject, NSTextFieldDelegate {
     private var modePopup: NSPopUpButton!
     private var defaultModeCheck: NSButton!
     private var messageField: NSTextField!
-    private var timeoutField: NSTextField!
     private var autostartCheck: NSButton!
     private var badgeCheck: NSButton!
     private var hotkeyCheck: NSButton!
@@ -122,11 +121,6 @@ final class SettingsWindowController: NSObject, NSTextFieldDelegate {
 
     private func buildOtherSection(_ grid: NSGridView) {
         grid.addRow(with: [sectionLabel("其他")])
-        timeoutField = NSTextField(string: "")
-        timeoutField.widthAnchor.constraint(equalToConstant: 64).isActive = true
-        timeoutField.delegate = self
-        grid.addRow(with: [fieldLabel("超时自动解锁"), timeoutField,
-            hintLabel("分钟数 1-1440(上限 24h);到点自解并焚密")])
         autostartCheck = NSButton(checkboxWithTitle: "登录时自动启动(SMAppService)", target: self, action: #selector(toggleAutostart))
         grid.addRow(with: [fieldLabel("登录自启"), autostartCheck, hintLabel("进程模型默认开;实际状态以系统为准")])
         badgeCheck = NSButton(checkboxWithTitle: "锁定时显示右下角「已锁定」角标", target: self, action: #selector(toggleBadge))
@@ -187,7 +181,6 @@ final class SettingsWindowController: NSObject, NSTextFieldDelegate {
         if let i = modes.firstIndex(of: c.defaultMode) { modePopup.selectItem(at: i) }
         defaultModeCheck.state = c.defaultModeEnabled ? .on : .off
         messageField.stringValue = c.lockMessage
-        timeoutField.stringValue = String(c.timeoutMinutes)
         autostartCheck.state = Autostart.isEnabled() ? .on : .off
         badgeCheck.state = c.badgeEnabled ? .on : .off
         hotkeyCheck.state = c.hotkeyEnabled ? .on : .off
@@ -202,7 +195,6 @@ final class SettingsWindowController: NSObject, NSTextFieldDelegate {
         else if f === keyCountField { saveKeyCount() }
         else if f === clickCountField { saveClickCount() }
         else if f === messageField { saveMessage() }
-        else if f === timeoutField { saveTimeout() }
     }
 
     private func saveKeyCount() {
@@ -235,12 +227,6 @@ final class SettingsWindowController: NSObject, NSTextFieldDelegate {
         Log.info("设置窗:锁定文字已更新(\(t.isEmpty ? "空" : "\(t.count) 字"))")
     }
 
-    private func saveTimeout() {
-        guard let n = Int(timeoutField.stringValue), n >= 1, n <= 1440 else { alert("超时须 1-1440 分钟"); return }
-        ConfigStore.update { $0.timeoutMinutes = n }
-        Log.info("设置窗:默认超时=\(n) 分钟")
-    }
-
     // MARK: 开关/弹选即时保存
 
     @objc private func toggleDefaultMode() {
@@ -262,8 +248,9 @@ final class SettingsWindowController: NSObject, NSTextFieldDelegate {
     @objc private func standingSet() {
         let pw = standingField.stringValue
         standingField.stringValue = ""   // 面板不留明文
+        if pw.isEmpty { return }         // 空回车=取消,不弹窗(保存后框已清空,顺手二次回车不再误弹;2026-12-26 用户报障修复)
         guard ConfigStore.setStandingPassword(pw) else { alert("常驻密码 1-128 字符"); return }
-        Log.info("设置窗:常驻密码已更新(仅存 SHA-256)")
+        Log.info("设置窗:常驻密码已更新(明文存 0600 本地)")
         refreshStandingStatus()
     }
 

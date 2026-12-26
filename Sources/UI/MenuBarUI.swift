@@ -33,8 +33,7 @@ final class MenuBarUI: NSObject, NSMenuDelegate {
         if !healthy {
             statusText = "权限缺失 · 输入监控 \(s.listenGranted ? "✓" : "✗") · 辅助功能 \(s.axGranted ? "✓" : "✗")"
         } else if s.locked {
-            let left = s.deadline.map { max(0, Int($0.timeIntervalSinceNow)) } ?? 0
-            statusText = "已锁定 · \(s.mode) · 剩 \(left / 3600)h\((left % 3600) / 60)m"
+            statusText = "已锁定 · \(s.mode)"
         } else {
             statusText = "未锁定 · tap 已挂载"
         }
@@ -69,6 +68,9 @@ final class MenuBarUI: NSObject, NSMenuDelegate {
         guide.target = self
         menu.addItem(guide)
         menu.addItem(.separator())
+        let about = NSMenuItem(title: "关于 macStill", action: #selector(openAbout), keyEquivalent: "")
+        about.target = self
+        menu.addItem(about)   // 用户拍板(2026-12-26):关于放菜单最底部,紧邻退出
         menu.addItem(NSMenuItem(title: "退出 macStill", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         refreshIcon()
     }
@@ -89,4 +91,5 @@ final class MenuBarUI: NSObject, NSMenuDelegate {
 
     @objc private func openSettings(_ sender: NSMenuItem) { SettingsWindowController.shared.show() }
     @objc private func openGuide(_ sender: NSMenuItem) { PermissionGuideController.shared.show() }
+    @objc private func openAbout(_ sender: NSMenuItem) { AboutWindowController.shared.show() }
 }

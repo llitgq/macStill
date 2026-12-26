@@ -14,7 +14,7 @@ func envelopeFail(_ cmd: String, _ code: String, _ hint: String) -> Never {
 
 guard let cmd = args.first, !cmd.hasPrefix("--") else {
     envelopeFail("", "usage",
-        "用法: macstill lock [--mode normal|dim|black|dimtext] [--timeout 30m] --password-stdin | unlock [--password-stdin] | peek --seconds 5 | status | config get|set|clear <key> [值];key: unlock-word|unlock-word-enabled|password-required|standing-password(密码走 --password-stdin)|escape-key|escape-key-code|escape-click|escape-click-button|escape-key-count|escape-click-count|lock-message|default-mode|default-mode-enabled|timeout-minutes|badge|autostart|hotkey(lock 未指定 mode/timeout 取配置默认)")
+        "用法: macstill lock [--mode normal|dim|black|dimtext] --password-stdin | unlock [--password-stdin] | peek --seconds 5 | status | config get|set|clear <key> [值];key: unlock-word|unlock-word-enabled|password-required|standing-password(密码走 --password-stdin)|escape-key|escape-key-code|escape-click|escape-click-button|escape-key-count|escape-click-count|lock-message|default-mode|default-mode-enabled|badge|autostart|hotkey(lock 未指定 mode 取配置默认)")
 }
 
 var flags: [String: Any] = [:]
@@ -35,17 +35,7 @@ while i < args.count {
     }
 }
 
-// lock 本地预处理:--timeout 90s|30m|2h → timeoutSec(秒数);密码可不带,是否必填由 App 侧 password-required 决定
-if cmd == "lock" {
-    let tv = (flags["timeout"] as? String) ?? "2h"
-    let digits = tv.prefix(while: { $0.isNumber })
-    let unit = String(tv.dropFirst(digits.count))
-    guard let v = Double(digits), !digits.isEmpty, ["s", "m", "h", ""].contains(unit), v > 0 else {
-        envelopeFail("lock", "bad-timeout", "--timeout 形如 90s|30m|2h")
-    }
-    flags["timeoutSec"] = Int(v * (unit == "m" ? 60 : unit == "h" ? 3600 : 1))
-    flags.removeValue(forKey: "timeout")
-}
+// lock 无本地预处理(超时自解已拆,--timeout 随之移除;密码可不带,是否必填由 App 侧 password-required 决定)
 
 // config 本地预处理:位置参数 op/key/value → flags(config get unlock-word | config set unlock-word mac)
 if cmd == "config" {

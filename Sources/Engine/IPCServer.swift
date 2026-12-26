@@ -86,7 +86,6 @@ final class IPCServer {
                 "listenGranted": s.listenGranted,
                 "axGranted": s.axGranted,
                 "passwordSet": s.passwordSet,
-                "remainingSec": s.deadline.map { max(0, Int($0.timeIntervalSinceNow)) } ?? NSNull(),
                 "strictMode": s.strictMode,
                 "secureInput": s.secureInput,
                 "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0",
@@ -112,14 +111,11 @@ final class IPCServer {
         }
     }
 
-    /// lock 分发:参数校验在 LockEngine;mode/timeout 未给时取配置默认(默认样式/超时);密码永不进日志
+    /// lock 分发:参数校验在 LockEngine;mode 未给时取配置默认样式;密码永不进日志
     private static func lockReply(cmd: String, flags: [String: Any]) -> Data {
-        let cfg = ConfigStore.current()
-        let minutes = max(1, min(cfg.timeoutMinutes, 1440))
         let r = LockEngine.shared.lock(
             password: flags["password"] as? String ?? "",
-            mode: flags["mode"] as? String ?? cfg.defaultMode,
-            timeoutSec: (flags["timeoutSec"] as? NSNumber)?.doubleValue ?? Double(minutes * 60),
+            mode: flags["mode"] as? String ?? ConfigStore.current().defaultMode,
             replace: flags["replace"] != nil)
         if r.ok { return Envelope.build(ok: true, cmd: cmd, data: r.data, error: nil) }
         return Envelope.build(ok: false, cmd: cmd, data: nil, error: ["code": r.code, "hint": r.hint])
@@ -179,7 +175,6 @@ final class IPCServer {
                  "escapeClickCount": c.escapeClickCount,
                  "lockMessage": c.lockMessage,
                  "defaultMode": c.defaultMode,
-                 "timeoutMinutes": c.timeoutMinutes,
                  "badgeEnabled": c.badgeEnabled,
                  "autostart": Autostart.isEnabled(),
                  "unlockWordEnabled": c.unlockWordEnabled,
@@ -201,8 +196,6 @@ final class IPCServer {
             d = ["key": key, "value": c.lockMessage]
         case "default-mode":
             d = ["key": key, "value": c.defaultMode]
-        case "timeout-minutes":
-            d = ["key": key, "value": c.timeoutMinutes]
         case "badge":
             d = ["key": key, "value": c.badgeEnabled]
         case "autostart":
@@ -216,7 +209,7 @@ final class IPCServer {
         default:
             return Envelope.build(ok: false, cmd: cmd, data: nil,
                 error: ["code": "bad-key",
-                    "hint": "get 支持 all|unlock-word|unlock-word-enabled|password-required|standing-password|escape-key|escape-key-count|escape-click|escape-click-count|lock-message|default-mode|default-mode-enabled|timeout-minutes|badge|autostart|hotkey"])
+                    "hint": "get 支持 all|unlock-word|unlock-word-enabled|password-required|standing-password|escape-key|escape-key-count|escape-click|escape-click-count|lock-message|default-mode|default-mode-enabled|badge|autostart|hotkey"])
         }
         return Envelope.build(ok: true, cmd: cmd, data: d, error: nil)
     }
@@ -288,11 +281,6 @@ final class IPCServer {
             ConfigStore.update { $0.defaultMode = value }
             Log.info("默认样式=\(value)")
             return Envelope.build(ok: true, cmd: cmd, data: ["key": key, "value": value], error: nil)
-        case "timeout-minutes":
-            guard let n = Int(value), n >= 1, n <= 1440 else { return bad("分钟须 1-1440(上限 24h)") }
-            ConfigStore.update { $0.timeoutMinutes = n }
-            Log.info("默认超时=\(n) 分钟")
-            return Envelope.build(ok: true, cmd: cmd, data: ["key": key, "value": n], error: nil)
         case "badge":
             guard ["on", "off"].contains(value) else { return bad("值须 on|off") }
             ConfigStore.update { $0.badgeEnabled = value == "on" }   // 角标控制器 1s 对账生效
@@ -323,7 +311,7 @@ final class IPCServer {
         default:
             return Envelope.build(ok: false, cmd: cmd, data: nil,
                 error: ["code": "bad-key",
-                    "hint": "set 支持 unlock-word|unlock-word-enabled|password-required|standing-password|escape-key|escape-key-code|escape-key-count|escape-click|escape-click-button|escape-click-count|lock-message|default-mode|default-mode-enabled|timeout-minutes|badge|autostart|hotkey"])
+                    "hint": "set 支持 unlock-word|unlock-word-enabled|password-required|standing-password|escape-key|escape-key-code|escape-key-count|escape-click|escape-click-button|escape-click-count|lock-message|default-mode|default-mode-enabled|badge|autostart|hotkey"])
         }
     }
 }

@@ -18,7 +18,6 @@ final class StatusStore {
     private var _axGranted = false
     private var _passwordSet = false
     private var _strictMode = true     // 严格模式:锁定中无魔数合成事件也吞
-    private var _deadline: Date?       // 锁定截止(超时自解,M2-2 消费)
     private var _secureInput = false   // 系统级 Secure Input 激活(物理键入可能收不到)
 
     var locked: Bool {
@@ -48,10 +47,6 @@ final class StatusStore {
     var strictMode: Bool {
         get { lock.withLock { _strictMode } }
         set { lock.withLock { _strictMode = newValue } }
-    }
-    var deadline: Date? {
-        get { lock.withLock { _deadline } }
-        set { lock.withLock { _deadline = newValue } }
     }
     var secureInput: Bool {
         get { lock.withLock { _secureInput } }

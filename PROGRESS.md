@@ -15,6 +15,13 @@
 
 ## 进行中
 
+- 2026-12-26 拆除超时自动解锁(用户拍板「不解锁就要一直锁着」——到点自解=锁定方不知情时机器敞开,是安全洞):Engine 删 timeoutTimer/epoch/deadline 全链,lock 无时限;CLI `--timeout`、config `timeout-minutes`(get/set/all/hint)、status `remainingSec`、菜单「剩余 Xh Xm」、设置窗超时行、LockPickerPanel 传参一并移除;ConfigStore 删 timeoutMinutes(旧 config.json 残键 JSONDecoder 自动忽略,无需迁移);smoke 删 timeout-minutes 闸门与 TM0 快照/还原;方案一页纸「逃生三重」→「逃生双重」+改道记录 2026-12-26。逃生仍剩 fn×N(默认开,2-9 可设)/pkill/解锁词/单次密码/常驻密码;进程死=tap 消失=全解锁兜底不变。smoke 五关绿;探针:status 无 remainingSec、config get timeout-minutes 报 bad-key(新 hint 无 timeout-minutes)
+
+- 2026-12-26 设置窗空回车弹窗修复(用户报障「偶尔弹『常驻密码 1-128 字符』+OK 弹窗」):根因=standingSet 空输入也走校验报错——密码框回车保存后代码清空输入框(面板不留明文),顺手二次回车落在空框即弹;修复=空回车静默返回(视为取消),仅真超 128 字符才弹;顺带修同函数日志旧文案「仅存 SHA-256」→「明文存 0600 本地」(M5 明文改道漏网)。smoke 首跑第 4 关「IPC 未监听」红=已知探活瞬时竞争(启动日志全程干净:21.572ms 即 listening),复跑五关绿;待用户眼验:设置密码回车后顺手再按回车不再弹窗
+
+- **M6 已实现待验收(2026-12-26)**:三件联编——SplashTemplate 完整版(777 行)+AboutTemplate(910 行)+GitHubSweeper(363 行)分别入 Sources/UI、UI、Core(方案 §3 拍死模板原样联编,500 行红线不适用于模板件)。启动页接入五改动(只动接入配置区与 README 许可口):删 @main、applicationDidFinishLaunching→play() 主 App 驱动(AppDelegate 调用)、删 setActivationPolicy(.regular)(LSUIElement 不进 Dock)、tick 收尾 NSApp.terminate→onFinish 回调+定时器失效+orderOut、素材 #filePath→Bundle Resources/assets/(play 名避让类内动画计时属性 start)。接入件①②③:**GIF=017-上锁🔐.gif(用户拍板从素材区 GIF动态素材/ 选用,打包名 splash.gif,锁=产品核心意象;初版曾用 dove 样例被用户批「不要留空」,已立素材区接入铁律见下)**/APP_MAIN=mac+APP_ACCENT=Still/DESC_TEXT 与 PHASES 按 macStill 填。**关于页 logo 同日补齐:017-上锁 第 0 帧截帧+圆角方框生成 512×512 logo.png 进 Bundle(工具 gifframe.swift 已入库素材区),AboutWindowController fallbackLogo 换 asset(logo.png) 不再系统占位**。关于页零改动原样联编,装配=新文件 UI/AboutWindowController.swift(AboutConfig:slogan 含魔数、credits=[] 代码零第三方(GIF 版权留 M7 决策)、收款码两码 SupportPanel、projectURL=github.com/llitgq/macStill(**M7 建仓前 404**);AboutPage 显式 @MainActor→MainActor.assumeIsolated 进隔离)。菜单+「关于 macStill」项(**用户拍板放最底部:权限引导之下、紧邻退出**);素材 11 件 resources/assets→Bundle(fonts 8.9MB V2 代码不用,未带)。**素材区沉淀(用户指令「下次直接选、直接生成、不留空」):GIF动态素材/ 新立 README(选法+gifframe 用法)+gifframe.swift 工具入库,启动页/关于页两 V2-README 各加「接入铁律(2026-12-26)」节(启动页接入件①禁样例/占位交付必须实选;关于页 fallbackLogo 禁占位必须截帧生成)**。smoke 五关绿+新闸门(素材进包/启动页启停日志/Sweeper 缓存可解析,缓存缺失不误杀新机);机检实证:启动页两次启动均 5.04s 走完自关、三屏截图实证锁 GIF 上屏(MD-2 可见浮窗叠层:锁环+黄锁体+mac/Still 逐字母+头像+图标行+进度条+阶段文案);关于窗(用户开)480×559 截图核过:介绍区 slogan+版本胶囊/咖啡与点赞平级并排/作者区五联系钮/GitHub 抓取中文介绍/项目区 feiqx+shunshou 带图标/©行——Sweeper 联编数据通路实证。用户眼验:启动页 ✓「可以」;待眼验:菜单关于底置、关于页新 logo。遗留:点赞 404 待 M7 建仓
+- **M5 全量已提交(2026-12-26 commit 62348f5,用户验收「OK 继续吧」)**:M5+闪退修复+M5-2/3/4+密码流改道+设置窗精简+逃生次数可设+smoke 守卫还原制,27 文件 +1431/-91;skill 配合三态实测全绿(见下);遗留:用户重设常驻密码(被坏快照冒烟清了两次,✓ 已重设——M6 冒烟见 SP0=true 跳过分支)、commits 均未推送(无远端指示不动)
+
 - M5 已实现待验收(2026-12-25):三态图标(正常开锁/锁定闭锁/异常警示)+菜单全接真(状态行/锁定子菜单四样式/解锁/peek/设置/权限引导/退出;锁定未开时正确隐藏解锁项);设置窗 9 项可视化即时生效(解锁词/密码策略/常驻密码/键×3+键码/鼠标×3+左右/默认样式/锁定文字/超时分钟/自启/角标);权限引导页(双状态灯+一键跳系统设置+复检+2s 轮询);角标(锁定时主屏右下角,1s 对账,不进截图);SMAppService 登录自启(系统通知实证「登录项已添加」);config 新键 default-mode/timeout-minutes/badge/autostart(IPC+CLI 回读);菜单锁定 password-required=on 弹单次密码面板;smoke 五关绿(新增四键回读+lock-message 默认文案还原守卫);设置窗/菜单/引导页三截图已验
 - M5 期间闪退修复(2026-12-26,用户批准):锁屏一晚后键入解锁词进程死(SIGTRAP,根因=tap 线程直调 TIS 撞 macOS 15.3 主队列断言,详见已知坑)→KeyChar 改主线程缓存+通知刷新,smoke 五关绿,启动日志见布局缓存行;待短锁实测键入解锁词不崩+角标人眼验收→ 还原 timeout-minutes 120 → commit
 - M5-2 已实现待验收(2026-12-26,用户 5 条意见逐条落):①全局锁定快捷键(Carbon RegisterEventHotKey,默认 ⌘⌥L,可开关/换 ⌃⌥L|⌘⇧L,UI/HotkeyController.swift,改配置 2s 对账幂等重注册,日志实证「锁定快捷键已注册:⌘⌥L」)②锁定中键入密码解锁:单次密码+常驻密码 SHA-256 后缀比对,与解锁词同缓冲三类匹配(UnlockMatcher 重写,焚毁时 clearPassword 同步)③样式选择器面板 2×2 SF Symbol 图示按钮(UI/LockPickerPanel.swift,快捷键触发且默认样式开关关时弹)④默认样式开关 default-mode-enabled(开=快捷键直锁走默认,关=弹选择器)⑤常驻密码框回车=保存(原回车无绑定动作=「没保存成功」根因)⑥解锁词改「每次锁定需键入」复选框 unlock-word-enabled;IPC/CLI 新键 unlock-word-enabled|default-mode-enabled|hotkey(get/set/all);build.sh 补两新文件;smoke 增三键守卫五关绿;2026-12-26 01:07-01:32 实测取证(用户要求 verify):密码三链全过(错密拒解 wrong-password 信封/正确单次密码解锁+焚毁/常驻密码设置→哈希解锁→清除)、快捷键直锁两场实证(角标窗 window-server 层级 2147483628+锁定日志;注册唯一无注销线;判定真人按键才触发——合成裸 flags 事件与 AX 键序均触发不了 Carbon 热键,属测试手段限制非产品缺陷)、合成 HID 键入 mac→「解锁(键入解锁词)」+进程存活(闪退修复在新匹配器下复验)、合成键入单次密码→「解锁(键入单次密码)」;3 屏浮层铺满实证(屏数=3);配置还原默认+timeout 120(用户自改 defaultMode=normal 保留);待用户真人一眼验:默认样式开关关→按 ⌘⌥L 弹 2×2 选择器→点选即锁
@@ -27,9 +34,7 @@
 
 ## 下一步
 
-- M5 设置窗 UI(解锁词/常驻密码/password-required/逃生开关/lockMessage/默认样式可视化)
-- M6 启动页(完整版 SplashTemplate)+关于页(AboutTemplate)三件联编
-- M7 发布:README/LICENSE/截图、GitHub+Gitee(icloud-codehub)、icloud-macctl SKILL.md 落「锁定模式」协议节
+- M6 验收通过后 commit;M7 发布:README/LICENSE/截图、GitHub+Gitee(icloud-codehub)、icloud-macctl SKILL.md 落「锁定模式」协议节;GIF 版权决策(四张样式动图+启动页样例)
 
 ## 已知坑
 

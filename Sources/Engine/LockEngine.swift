@@ -1,12 +1,10 @@
-// Engine 锁定状态机:lock/unlock 唯一入口;单次密码仅内存,解锁即焚;deadline 供 status 与 M2-2 超时自解
+// Engine 锁定状态机:lock/unlock 唯一入口;单次密码仅内存,解锁即焚;锁定无时限——不解锁就一直锁(2026-12-26 用户拍板拆除超时自解)
 import Foundation
 
 final class LockEngine {
     static let shared = LockEngine()
     private var password = ""          // 单次密码:仅内存,不落盘不进日志
     private let burnLock = NSLock()
-    private var epoch = 0              // 锁代数:换锁使旧超时定时器作废
-    private var timeoutTimer: DispatchSourceTimer?
 
     struct Reply {
         let ok: Bool
@@ -15,7 +13,7 @@ final class LockEngine {
         let data: [String: Any]
     }
 
-    func lock(password pw: String, mode: String, timeoutSec: Double, replace: Bool) -> Reply {
+    func lock(password pw: String, mode: String, replace: Bool) -> Reply {
         let s = StatusStore.shared
         let cfg = ConfigStore.current()
         if cfg.passwordRequired || !pw.isEmpty {
@@ -27,9 +25,6 @@ final class LockEngine {
         guard ["normal", "dim", "black", "dimtext"].contains(mode) else {
             return Reply(ok: false, code: "bad-mode", hint: "mode 仅 normal|dim|black|dimtext", data: [:])
         }
-        guard timeoutSec >= 10, timeoutSec <= 86_400 else {
-            return Reply(ok: false, code: "bad-timeout", hint: "timeout 限 10s-24h", data: [:])
-        }
         if s.locked, !replace {
             return Reply(ok: false, code: "already-locked", hint: "已锁定;换密加 --replace", data: ["locked": true])
         }
@@ -39,18 +34,15 @@ final class LockEngine {
         s.locked = true
         s.mode = mode
         s.passwordSet = !pw.isEmpty || cfg.standingPassword != nil
-        s.deadline = Date().addingTimeInterval(timeoutSec)
-        epoch += 1
-        armTimeout(timeoutSec, epoch: epoch)   // 到点超时自解锁
         UnlockMatcher.shared.reset(
             word: cfg.unlockWordEnabled ? UnlockWordStore.load() : "",
             password: pw, standing: cfg.standingPassword)
         EscapeMatcher.shared.refresh()
         EventTapController.shared.captureLockPoint()
         if s.secureInput { Log.info("注意:Secure Input 激活中,物理键入可能收不到") }
-        Log.info("锁定 mode=\(mode) timeout=\(Int(timeoutSec))s replace=\(replace);解锁凭据=\(pw.isEmpty ? (cfg.standingPassword != nil ? "常驻密码(空输入)" : "解锁词/逃生") : "单次密码(仅内存)")")
+        Log.info("锁定 mode=\(mode) replace=\(replace);解锁凭据=\(pw.isEmpty ? (cfg.standingPassword != nil ? "常驻密码(空输入)" : "解锁词/逃生") : "单次密码(仅内存)")")
         NotificationCenter.default.post(name: .macStillLockChanged, object: nil, userInfo: ["locked": true, "mode": mode])
-        return Reply(ok: true, code: "", hint: "", data: ["locked": true, "mode": mode, "timeoutSec": Int(timeoutSec)])
+        return Reply(ok: true, code: "", hint: "", data: ["locked": true, "mode": mode])
     }
 
     func unlock(reason: String = "经 IPC") -> Reply {
@@ -58,7 +50,6 @@ final class LockEngine {
         guard s.locked else {
             return Reply(ok: false, code: "not-locked", hint: "当前未锁定", data: ["locked": false])
         }
-        cancelTimeout()
         burnLock.lock()
         password = ""   // 用后即焚
         burnLock.unlock()
@@ -66,7 +57,6 @@ final class LockEngine {
         s.locked = false
         s.mode = ""
         s.passwordSet = false
-        s.deadline = nil
         EventTapController.shared.clearLockPoint()
         Log.info("解锁(\(reason));单次密码已焚毁")
         NotificationCenter.default.post(name: .macStillLockChanged, object: nil, userInfo: ["locked": false, "mode": ""])
@@ -90,37 +80,4 @@ final class LockEngine {
         return !password.isEmpty && input == password
     }
 
-    // MARK: 超时自解锁(M2-2)
-
-    private func armTimeout(_ seconds: Double, epoch e: Int) {
-        timeoutTimer?.cancel()
-        let t = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "com.macstill.timeout"))
-        t.schedule(deadline: .now() + seconds)
-        t.setEventHandler { [weak self] in self?.timeoutUnlock(epoch: e) }
-        t.resume()
-        timeoutTimer = t
-    }
-
-    private func cancelTimeout() {
-        timeoutTimer?.cancel()
-        timeoutTimer = nil
-    }
-
-    /// 到点自解;epoch 不符(已换新锁)或已手动解锁则跳过
-    private func timeoutUnlock(epoch e: Int) {
-        let s = StatusStore.shared
-        guard s.locked, e == epoch else { return }
-        burnLock.lock()
-        password = ""
-        burnLock.unlock()
-        UnlockMatcher.shared.clearPassword()   // 键入匹配侧同步焚毁
-        s.locked = false
-        s.mode = ""
-        s.passwordSet = false
-        s.deadline = nil
-        cancelTimeout()
-        EventTapController.shared.clearLockPoint()
-        Log.info("超时自动解锁;单次密码已焚毁")
-        NotificationCenter.default.post(name: .macStillLockChanged, object: nil, userInfo: ["locked": false, "mode": ""])
-    }
 }

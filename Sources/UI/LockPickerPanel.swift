@@ -48,10 +48,7 @@ final class LockPickerPanel: NSObject, NSTextFieldDelegate {
 
     private static func lockNow(mode: String, password: String) {
         LockPickerPanel.shared.close()
-        let cfg = ConfigStore.current()
-        let minutes = max(1, min(cfg.timeoutMinutes, 1440))
-        let r = LockEngine.shared.lock(password: password, mode: mode,
-            timeoutSec: Double(minutes * 60), replace: false)
+        let r = LockEngine.shared.lock(password: password, mode: mode, replace: false)
         if !r.ok {
             let a = NSAlert()
             a.messageText = "锁定失败"

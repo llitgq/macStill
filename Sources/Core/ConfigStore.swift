@@ -12,7 +12,6 @@ struct StillConfig: Codable {
     var escapeClickCount: Int = 3              // 鼠标连击逃生次数(2-9)
     var lockMessage: String = "勿动 · 机器锁定中"   // dimtext 样式居中文字(默认文案可改);空白=纯变暗不显示
     var defaultMode: String = "dim"            // 默认锁定样式(菜单锁定/CLI lock 未指定 mode 时用)
-    var timeoutMinutes: Int = 120              // 默认超时(分钟,1-1440);CLI --timeout 可按次覆盖
     var badgeEnabled: Bool = true              // 锁定时屏幕右下角小角标(方案待确认①默认走,设置可关)
     var autostartEnabled: Bool = true          // 登录自启意图;实际注册状态以 SMAppService 为准
     var unlockWordEnabled: Bool = true         // 每次锁定需键入解锁词(关=锁定中打字不解锁词)

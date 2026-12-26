@@ -7,7 +7,8 @@ LOG="$HOME/Library/Logs/macStill/app.log"
 fail() { echo "SMOKE-RED: $1"; exit 1; }
 
 ./build.sh > /tmp/macstill-build.log 2>&1 || { tail -20 /tmp/macstill-build.log; fail "构建失败"; }
-echo "[1/5] 构建绿灯"
+ls dist/macStill.app/Contents/Resources/assets/splash.gif dist/macStill.app/Contents/Resources/assets/logo.png dist/macStill.app/Contents/Resources/assets/support-wechat.png >/dev/null 2>&1 || fail "启动页/关于页素材未进 Bundle"
+echo "[1/5] 构建绿灯(含素材进包)"
 
 if [ "$(find Sources -name '*.swift' | wc -l | tr -d ' ')" -gt 8 ]; then
   ./scripts/check_deps.sh > /dev/null || fail "架构守护红灯(跑 scripts/check_deps.sh 看详情)"
@@ -30,7 +31,7 @@ echo "$G1" | grep -q 'not-locked' || fail "未锁时 unlock 应报 not-locked: $
 G2="$("$PWD/dist/macstill" lock --mode fakemode 2>&1)"
 # 守卫用无效 mode 保证永不真锁:无凭据时报 password-required/bad-mode;若已设常驻密码,空密码会过密码关(新特性)但仍在 mode 关被拒
 echo "$G2" | grep -q 'password-required\|bad-mode' || fail "无凭据 lock 守卫异常(可能真锁风险): $G2"
-# ---- 守卫前快照用户配置,测完经 IPC 还原(2026-12-26 修:旧守卫停在测试值,每次冒烟顶掉用户开关/默认样式/超时,清空常驻密码哈希) ----
+# ---- 守卫前快照用户配置,测完经 IPC 还原(2026-12-26 修:旧守卫停在测试值,每次冒烟顶掉用户开关/默认样式,清空常驻密码哈希) ----
 cfg="$HOME/Library/Application Support/macStill/config.json"
 SNAP=$(python3 - "$cfg" <<'PY'
 import json,sys
@@ -40,10 +41,10 @@ print("\t".join([b("passwordRequired"),b("badgeEnabled"),b("unlockWordEnabled"),
     b("defaultModeEnabled"),b("hotkeyEnabled"),b("standingPassword"),
     d.get("escapeClickButton","right"),str(d.get("escapeKeyCount",3)),str(d.get("escapeClickCount",3)),
     d.get("lockMessage","勿动 · 机器锁定中"),
-    d.get("defaultMode","normal"),str(d.get("timeoutMinutes",120))]))
+    d.get("defaultMode","normal")]))
 PY
 )
-IFS=$'\t' read -r PR0 BW0 UWE0 DME0 HK0 SP0 ECB0 EKC0 ECC0 LM0 DM0 TM0 <<<"$SNAP"
+IFS=$'\t' read -r PR0 BW0 UWE0 DME0 HK0 SP0 ECB0 EKC0 ECC0 LM0 DM0 <<<"$SNAP"
 OWU=$("$PWD/dist/macstill" config get unlock-word 2>/dev/null | grep -o '"value":"[^"]*"' | cut -d'"' -f4)
 [ -n "$OWU" ] || OWU=mac
 
@@ -78,9 +79,6 @@ echo "$("$PWD/dist/macstill" config get lock-message 2>&1)" | grep -q '"value":"
 "$PWD/dist/macstill" config set default-mode black >/dev/null
 echo "$("$PWD/dist/macstill" config get default-mode 2>&1)" | grep -q '"value":"black"' || fail "default-mode 回读失败"
 "$PWD/dist/macstill" config set default-mode dim >/dev/null
-"$PWD/dist/macstill" config set timeout-minutes 90 >/dev/null
-echo "$("$PWD/dist/macstill" config get timeout-minutes 2>&1)" | grep -q '"value":90' || fail "timeout-minutes 回读失败"
-"$PWD/dist/macstill" config set timeout-minutes 120 >/dev/null
 "$PWD/dist/macstill" config set badge off >/dev/null
 echo "$("$PWD/dist/macstill" config get badge 2>&1)" | grep -q '"value":false' || fail "badge off 回读失败"
 "$PWD/dist/macstill" config set badge on >/dev/null
@@ -107,14 +105,22 @@ b2s() { [ "$1" = true ] && echo on || echo off; }
 "$PWD/dist/macstill" config set escape-click-count "$ECC0" >/dev/null
 "$PWD/dist/macstill" config set lock-message "$LM0" >/dev/null
 "$PWD/dist/macstill" config set default-mode "$DM0" >/dev/null
-"$PWD/dist/macstill" config set timeout-minutes "$TM0" >/dev/null
 "$PWD/dist/macstill" config set unlock-word "$OWU" >/dev/null
 GP="$("$PWD/dist/macstill" peek 2>&1)"
 echo "$GP" | grep -q 'not-locked' || fail "未锁时 peek 应报 not-locked: $GP"
 "$PWD/dist/macstill" selftest --what tapdisable >/dev/null
 sleep 4
 tail -30 "$LOG" 2>/dev/null | grep -q "心跳:tap 已重新启用" || fail "心跳重挂未生效(见日志)"
-echo "[4/5] IPC+CLI+锁链守卫+自愈绿灯(永不真锁)"
+# ---- M6 闸门:启动页启停日志(3s 进度条+2s 停留,此刻必已走完)+ GitHubSweeper 缓存联编 ----
+grep -q "启动页:开始播放" "$LOG" || fail "启动页未启动(无日志行)"
+grep -q "启动页:动画走完已收尾" "$LOG" || fail "启动页动画未走完收尾"
+SWEEP_JSON="$HOME/Library/Application Support/GitHubSweeper/llitgq/projects.json"
+if [ -f "$SWEEP_JSON" ]; then
+  python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert isinstance(d.get('projects'), list)" "$SWEEP_JSON" || fail "GitHubSweeper 缓存损坏"
+else
+  echo "    (GitHubSweeper 缓存不存在:首扫后台进行中,跳过缓存检查)"
+fi
+echo "[4/5] IPC+CLI+锁链守卫+自愈+启动页绿灯(永不真锁)"
 
 pkill -TERM -x macStill 2>/dev/null
 sleep 1

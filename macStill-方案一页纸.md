@@ -17,7 +17,7 @@
 | 7 | icloud-macctl 预留协议落成实命令 | M7 SKILL.md 增「锁定模式」一节(命令见附录 A) |
 | 8 | GitHub + Gitee 双平台收录 | M7 经 icloud-codehub 建仓推送 |
 
-**逃生三重(高可用强制项)**:① fn 键三连击自解锁(默认开,可关)② `pkill` 一条命令解锁 ③ 超时自动解锁(默认 2h/锁,上限 24h)。
+**逃生双重(高可用强制项)**:① fn 键连击自解锁(默认开,可关;次数 2-9 可设)② `pkill` 一条命令解锁;另有解锁词/单次密码/常驻密码凭据解锁;进程死=tap 消失=全解锁兜底(超时自解已拆,见改道记录)。
 **自愈**:tap 被系统超时禁用(DisabledByTimeout)→ 心跳检测自动重挂——故障方向永远朝「解锁」;进程死=tap 随进程消失=全解锁。
 
 ## 2. 不做的事
@@ -33,7 +33,7 @@
 | 类 | 决策 |
 |---|---|
 | 协议/接口 | 本机 Unix domain socket + JSON 信封 `{ok, cmd, data, error}`(对齐 macctl 惯例);入口=独立 CLI `macstill`(lock/unlock/status/peek/config,见附录 A);Bundle ID 冻结 `com.macstill.app`(TCC 归属锚点,永不改) |
-| 数据存储 | 解锁词=App 本地文件(`~/Library/Application Support/macStill/unlock-word`,权限 0600,**不进系统钥匙串**,用户 2026-12-25 拍死);样式/超时/自启等配置=UserDefaults;**单次密码仅内存不落盘**;日志=`~/Library/Logs/macStill/` |
+| 数据存储 | 解锁词=App 本地文件(`~/Library/Application Support/macStill/unlock-word`,权限 0600,**不进系统钥匙串**,用户 2026-12-25 拍死);样式/自启等配置=UserDefaults;**单次密码仅内存不落盘**;日志=`~/Library/Logs/macStill/` |
 | UI 框架 | AppKit(NSStatusItem+NSWindow)为主;启动页/关于页按通用素材 V2 模板**原样联编**(模板内部结构不动),启动页用**完整版** `SplashTemplate`(用户拍死,含右侧个人信息区) |
 | 进程模型 | 单常驻进程(LSUIElement 菜单栏 App)独占 tap/浮层/socket;CLI 为独立薄二进制只连 socket;登录自启默认开(SMAppService,可在设置关);无 LaunchAgent 常驻 |
 
@@ -62,7 +62,7 @@
 1. 锁定后物理键鼠/触控板/滚轮全失效(内置+外接 USB/蓝牙);
 2. 锁定中 icloud-macctl 五件套照常(click/type/set/`--key`/scroll);
 3. 键入解锁词解锁;无标记合成事件(osascript keystroke 实测)确认被吞;
-4. 单次密码解锁一次即失效;fn×3 逃生;`pkill` 逃生;超时自解锁;
+4. 单次密码解锁一次即失效;fn×3 逃生;`pkill` 逃生;
 5. 三样式视觉正确;**锁定中 `screencapture -x` 与按窗截图均为未变暗真实画面**(dim/black 两种都验);peek 生效;多屏+全屏空间全覆盖;睡眠唤醒浮层不错位;
 6. 菜单栏三态正确;设置项改了就生效;启动页/关于页按 V2 逐项验证清单全过;
 7. GitHub/Gitee 仓库可访问且 README 完整;Mac mini 照授权清单一次做通。
@@ -70,11 +70,11 @@
 ## 附录 A · 协议命令草案(M7 落进 SKILL.md,此处定契约)
 
 ```bash
-macstill lock --mode normal|dim|black --timeout 120m --password-stdin   # 密码必带,stdin 传入
+macstill lock --mode normal|dim|black --password-stdin              # 密码必带,stdin 传入
 macstill unlock                    # Agent 侧解锁(记日志);人侧走解锁词/fn×3/pkill
-macstill status                    # {locked, mode, remainingSec, tapHealthy, secureInput, passwordSet}
+macstill status                    # {locked, mode, tapHealthy, secureInput, passwordSet}
 macstill peek --seconds 5          # 浮层临时放亮(人眼应急);Agent 截图默认不受浮层影响,无需 peek
-macstill config get|set <key> ...  # 解锁词/默认样式/超时上限/自启/角标
+macstill config get|set <key> ...  # 解锁词/默认样式/自启/角标
 ```
 
 信封:`{ok, cmd, data, error}`;重复 lock 报错,`--replace` 才换密;SKILL.md 安全铁律增补:锁定前必验 status、black 模式需预排步骤或定时 peek。
@@ -96,7 +96,7 @@ macstill config get|set <key> ...  # 解锁词/默认样式/超时上限/自启/
 
 1. 「标题栏常驻」按 **菜单栏图标常驻** 理解,锁定时浮层右下角加小状态角标(设置可关)——对吗?
 2. ~~启动页版本~~ 已拍死(2026-12-25):**完整版 SplashTemplate**;解锁词可在设置窗修改也已拍死为硬要求。
-3. 默认值:解锁词 `mac`(不分大小写)/默认样式 `dim`/超时默认 2h 上限 24h——OK?
+3. 默认值:解锁词 `mac`(不分大小写)/默认样式 `dim`——OK?(超时默认值已随超时自解拆除)
 4. fn×3 逃生 **默认开**(防锁死优先于防误解)——OK?
 
 ## 改道记录
@@ -107,3 +107,4 @@ macstill config get|set <key> ...  # 解锁词/默认样式/超时上限/自启/
 - 2026-12-25 用户拍死:**不搞证书**(自签 cert/key 在钥匙串反复配不上对、信任设置也落不稳)→ 签名改道 **ad-hoc+固定 Designated Requirement**(锚 identifier com.macstill.app);gen_cert.sh/fix_identity.sh 已删。
 - 2026-12-26 用户拍死:样式四种 normal/dim/black/**dimtext(变暗+桌面居中文字)**,默认文案「勿动 · 机器锁定中」(config 可改,空白=纯变暗);锁解链路已三轮真测,M4 起不再重复锁解测试,样式连播人眼验收即可。
 - 2026-12-26 用户拍死:常驻密码**改存明文**(config.json 0600 本地,仍不进钥匙串)——「哈希后缀比对验证太麻烦」;单次密码仍仅内存,解锁词仍本地明文。同日 dim 浮层 0.85→0.5(用户反馈太黑);smoke 守卫改「快照→测→还原」(旧守卫停在测试值,每轮冒烟顶掉用户配置)。
+- 2026-12-26 用户拍死:**拆除超时自动解锁**——「不解锁就要一直锁着」(到点自解=锁定方不知情时机器敞开,是安全洞)。锁定无时限,CLI `--timeout`、config `timeout-minutes`、status `remainingSec`、菜单剩余时长一并移除;逃生剩 fn×N/pkill/解锁词/密码,进程死=全解锁兜底不变。
