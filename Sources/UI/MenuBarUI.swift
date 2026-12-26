@@ -1,4 +1,4 @@
-// UI 菜单栏常驻:三态图标(正常开锁/锁定闭锁/权限或 tap 异常警示)+菜单(状态/锁定子菜单/解锁/peek/设置/权限引导/退出)
+// UI 菜单栏常驻:三态图标(logo 为底+角标:锁定/异常;logo 缺失降级 SF Symbol)+菜单(状态/锁定子菜单/解锁/peek/设置/权限引导/退出)
 import AppKit
 
 final class MenuBarUI: NSObject, NSMenuDelegate {
@@ -16,12 +16,16 @@ final class MenuBarUI: NSObject, NSMenuDelegate {
         }
     }
 
-    /// 三态图标:权限缺失或 tap 掉线=警示三角;锁定=闭锁;正常=开锁
+    /// 三态图标:logo 为底(用户拍板 2026-12-26),锁定加锁形角标/异常加红警示角标/正常纯 logo;logo 缺失降级 SF Symbol
     private func refreshIcon() {
         let s = StatusStore.shared
         let healthy = s.tapMounted && s.listenGranted && s.axGranted
-        let name = !healthy ? "exclamationmark.triangle" : (s.locked ? "lock.fill" : "lock.open")
-        item.button?.image = NSImage(systemSymbolName: name, accessibilityDescription: "macStill")
+        if let img = StatusIconFactory.icon(locked: s.locked, healthy: healthy) {
+            item.button?.image = img
+        } else {
+            let name = !healthy ? "exclamationmark.triangle" : (s.locked ? "lock.fill" : "lock.open")
+            item.button?.image = NSImage(systemSymbolName: name, accessibilityDescription: "macStill")
+        }
     }
 
     /// 菜单每次展开时重建,标题/可用态与 StatusStore 对齐
