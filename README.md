@@ -12,6 +12,8 @@
 
 ![macOS 14+](https://img.shields.io/badge/macOS-14+-black) ![Swift](https://img.shields.io/badge/Swift-原生%20AppKit-orange) ![License](https://img.shields.io/badge/License-MIT-green) ![平台](https://img.shields.io/badge/Agent-魔数穿透-blueviolet)
 
+<img src="assets/hero.png" width="880" alt="macStill — 锁人不锁机器:键盘触板的光流被一把发光锁吞入">
+
 </div>
 
 ---
