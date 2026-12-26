@@ -14,7 +14,7 @@ func envelopeFail(_ cmd: String, _ code: String, _ hint: String) -> Never {
 
 guard let cmd = args.first, !cmd.hasPrefix("--") else {
     envelopeFail("", "usage",
-        "用法: macstill lock --mode normal|dim|black|dimtext --timeout 30m --password-stdin | unlock [--password-stdin] | peek --seconds 5 | status | config get|set|clear <key> [值];key: unlock-word|password-required|standing-password(密码走 --password-stdin)|escape-key|escape-key-code|escape-click|escape-click-button")
+        "用法: macstill lock [--mode normal|dim|black|dimtext] [--timeout 30m] --password-stdin | unlock [--password-stdin] | peek --seconds 5 | status | config get|set|clear <key> [值];key: unlock-word|unlock-word-enabled|password-required|standing-password(密码走 --password-stdin)|escape-key|escape-key-code|escape-click|escape-click-button|escape-key-count|escape-click-count|lock-message|default-mode|default-mode-enabled|timeout-minutes|badge|autostart|hotkey(lock 未指定 mode/timeout 取配置默认)")
 }
 
 var flags: [String: Any] = [:]

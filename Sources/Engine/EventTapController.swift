@@ -53,6 +53,7 @@ final class EventTapController {
     }
 
     func start() {
+        KeyChar.primeMainThreadCache()   // 主线程预热布局缓存+装输入源变更监听(2026-12-26 闪退修复:tap 线程禁碰 TIS)
         refreshGrants()
         if StatusStore.shared.listenGranted && StatusStore.shared.axGranted {
             mount()
@@ -63,7 +64,8 @@ final class EventTapController {
         startHeartbeat()
     }
 
-    private func refreshGrants() {
+    /// 刷新双授权状态灯(心跳调用;权限引导页复检也调)
+    func refreshGrants() {
         StatusStore.shared.listenGranted = CGPreflightListenEventAccess()
         StatusStore.shared.axGranted = AXIsProcessTrusted()
     }
@@ -137,8 +139,8 @@ final class EventTapController {
             let physical = (src == 1)
             if physical || (!marked && s.strictMode) {
                 if physical, type == .keyDown,
-                   UnlockMatcher.shared.feed(keyCode: event.getIntegerValueField(.keyboardEventKeycode)) {
-                    _ = LockEngine.shared.unlock(reason: "键入解锁词")   // 命中即解锁(本事件仍吞)
+                   let reason = UnlockMatcher.shared.feed(keyCode: event.getIntegerValueField(.keyboardEventKeycode)) {
+                    _ = LockEngine.shared.unlock(reason: "键入\(reason)")   // 命中解锁词/单次密码/常驻密码任一即解锁(本事件仍吞)
                 }
                 if physical, type == .flagsChanged,
                    EscapeMatcher.shared.recordKey(keyCode: Int(event.getIntegerValueField(.keyboardEventKeycode))) {

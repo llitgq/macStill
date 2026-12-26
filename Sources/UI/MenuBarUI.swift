@@ -1,34 +1,92 @@
-// UI 菜单栏常驻:三态图标 + 菜单(状态行/锁定占位/退出);锁定动作 M2 接入
+// UI 菜单栏常驻:三态图标(正常开锁/锁定闭锁/权限或 tap 异常警示)+菜单(状态/锁定子菜单/解锁/peek/设置/权限引导/退出)
 import AppKit
 
-final class MenuBarUI {
+final class MenuBarUI: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-    private var statusLine: NSMenuItem?
     private var refreshTimer: Timer?
 
     func install() {
-        let menu = NSMenu()
-        statusLine = NSMenuItem(title: "状态获取中…", action: nil, keyEquivalent: "")
-        menu.addItem(statusLine!)
-        menu.addItem(.separator())
-        let lockItem = NSMenuItem(title: "锁定…", action: nil, keyEquivalent: "")
-        lockItem.isEnabled = false
-        menu.addItem(lockItem)
-        menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "退出 macStill",
-            action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
-        item.menu = menu
-        refresh()
+        let m = NSMenu()
+        m.delegate = self
+        m.autoenablesItems = false
+        item.menu = m
+        refreshIcon()
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-            self?.refresh()
+            self?.refreshIcon()   // 图标每 2 秒对齐状态;菜单内容展开时重建(menuNeedsUpdate)
         }
     }
 
-    /// 图标与状态行每 2 秒对齐 StatusStore
-    private func refresh() {
+    /// 三态图标:权限缺失或 tap 掉线=警示三角;锁定=闭锁;正常=开锁
+    private func refreshIcon() {
         let s = StatusStore.shared
-        let symbol = s.locked ? "lock.fill" : "lock.open"
-        item.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "macStill")
-        statusLine?.title = "未锁定 · tap \(s.tapMounted ? "已挂载" : "未挂载") · 授权 listen=\(s.listenGranted) ax=\(s.axGranted)"
+        let healthy = s.tapMounted && s.listenGranted && s.axGranted
+        let name = !healthy ? "exclamationmark.triangle" : (s.locked ? "lock.fill" : "lock.open")
+        item.button?.image = NSImage(systemSymbolName: name, accessibilityDescription: "macStill")
     }
+
+    /// 菜单每次展开时重建,标题/可用态与 StatusStore 对齐
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        let s = StatusStore.shared
+        let healthy = s.tapMounted && s.listenGranted && s.axGranted
+        let statusText: String
+        if !healthy {
+            statusText = "权限缺失 · 输入监控 \(s.listenGranted ? "✓" : "✗") · 辅助功能 \(s.axGranted ? "✓" : "✗")"
+        } else if s.locked {
+            let left = s.deadline.map { max(0, Int($0.timeIntervalSinceNow)) } ?? 0
+            statusText = "已锁定 · \(s.mode) · 剩 \(left / 3600)h\((left % 3600) / 60)m"
+        } else {
+            statusText = "未锁定 · tap 已挂载"
+        }
+        let st = NSMenuItem(title: statusText, action: nil, keyEquivalent: "")
+        st.isEnabled = false
+        menu.addItem(st)
+        menu.addItem(.separator())
+        if s.locked {
+            let unlockItem = NSMenuItem(title: "解锁", action: #selector(doUnlock), keyEquivalent: "")
+            unlockItem.target = self
+            menu.addItem(unlockItem)
+            let peekItem = NSMenuItem(title: "放亮 5 秒(peek)", action: #selector(doPeek), keyEquivalent: "")
+            peekItem.target = self
+            menu.addItem(peekItem)
+        } else {
+            let lockRoot = NSMenuItem(title: "锁定", action: nil, keyEquivalent: "")
+            let sub = NSMenu()
+            for (mode, title) in [("normal", "正常画面"), ("dim", "变暗"), ("black", "全黑"), ("dimtext", "变暗+文字")] {
+                let it = NSMenuItem(title: title, action: #selector(doLock(_:)), keyEquivalent: "")
+                it.target = self
+                it.representedObject = mode
+                sub.addItem(it)
+            }
+            lockRoot.submenu = sub
+            menu.addItem(lockRoot)
+        }
+        menu.addItem(.separator())
+        let settings = NSMenuItem(title: "设置…", action: #selector(openSettings), keyEquivalent: ",")
+        settings.target = self
+        menu.addItem(settings)
+        let guide = NSMenuItem(title: "权限引导…", action: #selector(openGuide), keyEquivalent: "")
+        guide.target = self
+        menu.addItem(guide)
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "退出 macStill", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        refreshIcon()
+    }
+
+    /// 菜单锁定:统一走 LockPickerPanel 流程(password-required=on 先弹单次密码面板)
+    @objc private func doLock(_ sender: NSMenuItem) {
+        guard let mode = sender.representedObject as? String else { return }
+        LockPickerPanel.startLock(mode: mode)
+    }
+
+    @objc private func doUnlock(_ sender: NSMenuItem) {
+        _ = LockEngine.shared.unlock(reason: "菜单手动解锁")
+    }
+
+    @objc private func doPeek(_ sender: NSMenuItem) {
+        NotificationCenter.default.post(name: .macStillPeek, object: nil, userInfo: ["seconds": 5])
+    }
+
+    @objc private func openSettings(_ sender: NSMenuItem) { SettingsWindowController.shared.show() }
+    @objc private func openGuide(_ sender: NSMenuItem) { PermissionGuideController.shared.show() }
 }

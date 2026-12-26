@@ -112,12 +112,14 @@ final class IPCServer {
         }
     }
 
-    /// lock 分发:参数校验在 LockEngine;密码永不进日志
+    /// lock 分发:参数校验在 LockEngine;mode/timeout 未给时取配置默认(默认样式/超时);密码永不进日志
     private static func lockReply(cmd: String, flags: [String: Any]) -> Data {
+        let cfg = ConfigStore.current()
+        let minutes = max(1, min(cfg.timeoutMinutes, 1440))
         let r = LockEngine.shared.lock(
             password: flags["password"] as? String ?? "",
-            mode: flags["mode"] as? String ?? "dim",
-            timeoutSec: (flags["timeoutSec"] as? NSNumber)?.doubleValue ?? 7200,
+            mode: flags["mode"] as? String ?? cfg.defaultMode,
+            timeoutSec: (flags["timeoutSec"] as? NSNumber)?.doubleValue ?? Double(minutes * 60),
             replace: flags["replace"] != nil)
         if r.ok { return Envelope.build(ok: true, cmd: cmd, data: r.data, error: nil) }
         return Envelope.build(ok: false, cmd: cmd, data: nil, error: ["code": r.code, "hint": r.hint])
@@ -168,26 +170,53 @@ final class IPCServer {
             d = ["key": key, "value": UnlockWordStore.load()]
         case "all":
             d = ["passwordRequired": c.passwordRequired,
-                 "standingPasswordSet": c.standingPasswordHash != nil,
+                 "standingPasswordSet": c.standingPassword != nil,
                  "escapeKeyEnabled": c.escapeKeyEnabled,
                  "escapeKeyCode": c.escapeKeyCode,
                  "escapeClickEnabled": c.escapeClickEnabled,
                  "escapeClickButton": c.escapeClickButton,
-                 "lockMessage": c.lockMessage]
+                 "escapeKeyCount": c.escapeKeyCount,
+                 "escapeClickCount": c.escapeClickCount,
+                 "lockMessage": c.lockMessage,
+                 "defaultMode": c.defaultMode,
+                 "timeoutMinutes": c.timeoutMinutes,
+                 "badgeEnabled": c.badgeEnabled,
+                 "autostart": Autostart.isEnabled(),
+                 "unlockWordEnabled": c.unlockWordEnabled,
+                 "defaultModeEnabled": c.defaultModeEnabled,
+                 "hotkeyEnabled": c.hotkeyEnabled]
         case "password-required":
             d = ["key": key, "value": c.passwordRequired]
         case "standing-password":
-            d = ["key": key, "value": c.standingPasswordHash != nil]
+            d = ["key": key, "value": c.standingPassword != nil]
         case "escape-key":
-            d = ["key": key, "enabled": c.escapeKeyEnabled, "keyCode": c.escapeKeyCode]
+            d = ["key": key, "enabled": c.escapeKeyEnabled, "keyCode": c.escapeKeyCode, "count": c.escapeKeyCount]
+        case "escape-key-count":
+            d = ["key": key, "value": c.escapeKeyCount]
         case "escape-click":
-            d = ["key": key, "enabled": c.escapeClickEnabled, "button": c.escapeClickButton]
+            d = ["key": key, "enabled": c.escapeClickEnabled, "button": c.escapeClickButton, "count": c.escapeClickCount]
+        case "escape-click-count":
+            d = ["key": key, "value": c.escapeClickCount]
         case "lock-message":
             d = ["key": key, "value": c.lockMessage]
+        case "default-mode":
+            d = ["key": key, "value": c.defaultMode]
+        case "timeout-minutes":
+            d = ["key": key, "value": c.timeoutMinutes]
+        case "badge":
+            d = ["key": key, "value": c.badgeEnabled]
+        case "autostart":
+            d = ["key": key, "value": Autostart.isEnabled()]
+        case "unlock-word-enabled":
+            d = ["key": key, "value": c.unlockWordEnabled]
+        case "default-mode-enabled":
+            d = ["key": key, "value": c.defaultModeEnabled]
+        case "hotkey":
+            d = ["key": key, "enabled": c.hotkeyEnabled, "code": c.hotkeyCode, "flags": c.hotkeyFlags]
         default:
             return Envelope.build(ok: false, cmd: cmd, data: nil,
                 error: ["code": "bad-key",
-                    "hint": "get 支持 all|unlock-word|password-required|standing-password|escape-key|escape-click|lock-message"])
+                    "hint": "get 支持 all|unlock-word|unlock-word-enabled|password-required|standing-password|escape-key|escape-key-count|escape-click|escape-click-count|lock-message|default-mode|default-mode-enabled|timeout-minutes|badge|autostart|hotkey"])
         }
         return Envelope.build(ok: true, cmd: cmd, data: d, error: nil)
     }
@@ -200,7 +229,7 @@ final class IPCServer {
         switch key {
         case "unlock-word":
             guard UnlockWordStore.save(value) else { return bad("解锁词须 1-32 字符") }
-            UnlockMatcher.shared.reset(word: UnlockWordStore.load())
+            UnlockMatcher.shared.resetWord(UnlockWordStore.load())
             Log.info("解锁词已更新(本地 0600)")
             return Envelope.build(ok: true, cmd: cmd, data: ["key": key, "value": UnlockWordStore.load()], error: nil)
         case "password-required":
@@ -214,7 +243,7 @@ final class IPCServer {
                     error: ["code": "password-required", "hint": "常驻密码经 --password-stdin 给出(1-128 字符)"])
             }
             guard ConfigStore.setStandingPassword(pw) else { return bad("常驻密码 1-128 字符") }
-            Log.info("常驻密码已更新(仅存 SHA-256)")
+            Log.info("常驻密码已更新(明文存本地 0600)")
             return Envelope.build(ok: true, cmd: cmd, data: ["key": key, "set": true], error: nil)
         case "escape-key":
             guard ["on", "off"].contains(value) else { return bad("值须 on|off") }
@@ -236,16 +265,65 @@ final class IPCServer {
             ConfigStore.update { $0.escapeClickButton = value }
             EscapeMatcher.shared.refresh()
             return Envelope.build(ok: true, cmd: cmd, data: ["key": key, "value": value], error: nil)
+        case "escape-key-count":
+            guard let n = Int(value), (2...9).contains(n) else { return bad("次数须 2-9") }
+            ConfigStore.update { $0.escapeKeyCount = n }
+            EscapeMatcher.shared.refresh()
+            Log.info("逃生键次数=\(n)")
+            return Envelope.build(ok: true, cmd: cmd, data: ["key": key, "value": n], error: nil)
+        case "escape-click-count":
+            guard let n = Int(value), (2...9).contains(n) else { return bad("次数须 2-9") }
+            ConfigStore.update { $0.escapeClickCount = n }
+            EscapeMatcher.shared.refresh()
+            Log.info("逃生鼠标次数=\(n)")
+            return Envelope.build(ok: true, cmd: cmd, data: ["key": key, "value": n], error: nil)
         case "lock-message":
             let t = String(value.trimmingCharacters(in: .whitespacesAndNewlines).prefix(64))
             ConfigStore.update { $0.lockMessage = t }   // 空串=清空(纯变暗)
             NotificationCenter.default.post(name: .macStillLockChanged, object: nil,
                 userInfo: ["locked": StatusStore.shared.locked, "mode": StatusStore.shared.mode, "force": true])
             return Envelope.build(ok: true, cmd: cmd, data: ["key": key, "value": t], error: nil)
+        case "default-mode":
+            guard ["normal", "dim", "black", "dimtext"].contains(value) else { return bad("值须 normal|dim|black|dimtext") }
+            ConfigStore.update { $0.defaultMode = value }
+            Log.info("默认样式=\(value)")
+            return Envelope.build(ok: true, cmd: cmd, data: ["key": key, "value": value], error: nil)
+        case "timeout-minutes":
+            guard let n = Int(value), n >= 1, n <= 1440 else { return bad("分钟须 1-1440(上限 24h)") }
+            ConfigStore.update { $0.timeoutMinutes = n }
+            Log.info("默认超时=\(n) 分钟")
+            return Envelope.build(ok: true, cmd: cmd, data: ["key": key, "value": n], error: nil)
+        case "badge":
+            guard ["on", "off"].contains(value) else { return bad("值须 on|off") }
+            ConfigStore.update { $0.badgeEnabled = value == "on" }   // 角标控制器 1s 对账生效
+            return Envelope.build(ok: true, cmd: cmd, data: ["key": key, "value": value == "on"], error: nil)
+        case "autostart":
+            guard ["on", "off"].contains(value) else { return bad("值须 on|off") }
+            guard Autostart.setEnabled(value == "on") else {
+                return Envelope.build(ok: false, cmd: cmd, data: nil,
+                    error: ["code": "autostart-failed", "hint": "SMAppService 注册/注销失败,详见日志"])
+            }
+            return Envelope.build(ok: true, cmd: cmd, data: ["key": key, "value": value == "on"], error: nil)
+        case "unlock-word-enabled":
+            guard ["on", "off"].contains(value) else { return bad("值须 on|off") }
+            ConfigStore.update { $0.unlockWordEnabled = value == "on" }
+            UnlockMatcher.shared.resetWord(value == "on" ? UnlockWordStore.load() : "")   // 锁定中即时生效
+            Log.info("解锁词开关=\(value)")
+            return Envelope.build(ok: true, cmd: cmd, data: ["key": key, "value": value == "on"], error: nil)
+        case "default-mode-enabled":
+            guard ["on", "off"].contains(value) else { return bad("值须 on|off") }
+            ConfigStore.update { $0.defaultModeEnabled = value == "on" }
+            Log.info("默认样式开关=\(value)")
+            return Envelope.build(ok: true, cmd: cmd, data: ["key": key, "value": value == "on"], error: nil)
+        case "hotkey":
+            guard ["on", "off"].contains(value) else { return bad("值须 on|off") }
+            ConfigStore.update { $0.hotkeyEnabled = value == "on" }   // 热键控制器 2s 对账生效
+            Log.info("锁定快捷键=\(value)")
+            return Envelope.build(ok: true, cmd: cmd, data: ["key": key, "value": value == "on"], error: nil)
         default:
             return Envelope.build(ok: false, cmd: cmd, data: nil,
                 error: ["code": "bad-key",
-                    "hint": "set 支持 unlock-word|password-required|standing-password|escape-key|escape-key-code|escape-click|escape-click-button|lock-message"])
+                    "hint": "set 支持 unlock-word|unlock-word-enabled|password-required|standing-password|escape-key|escape-key-code|escape-key-count|escape-click|escape-click-button|escape-click-count|lock-message|default-mode|default-mode-enabled|timeout-minutes|badge|autostart|hotkey"])
         }
     }
 }

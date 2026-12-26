@@ -65,7 +65,7 @@ final class OverlayWindowController {
         w.sharingType = .none        // 不进任何进程的截图/录屏(硬验收主案;降级线=gamma 表,未启用)
         w.isOpaque = false
         w.backgroundColor = .black
-        w.alphaValue = mode == "black" ? 1.0 : 0.85
+        w.alphaValue = mode == "black" ? 1.0 : 0.5
         if mode == "dimtext" { installLabels(on: w, screen: screen) }
         w.ignoresMouseEvents = true  // 物理输入本就被 tap 吞,浮层再让路,魔数合成点击不落浮层
         w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]   // 全空间+全屏 App 之上
@@ -96,7 +96,7 @@ final class OverlayWindowController {
         Log.info("peek \(Int(seconds))s 浮层放亮")
         peekTimer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in
             guard let self, StatusStore.shared.locked else { return }
-            let a = self.currentMode == "black" ? 1.0 : 0.85
+            let a = self.currentMode == "black" ? 1.0 : 0.5
             for w in self.windows { w.alphaValue = a }
             Log.info("peek 结束,浮层恢复 mode=\(self.currentMode)")
         }

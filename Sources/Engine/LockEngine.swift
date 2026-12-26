@@ -19,9 +19,9 @@ final class LockEngine {
         let s = StatusStore.shared
         let cfg = ConfigStore.current()
         if cfg.passwordRequired || !pw.isEmpty {
-            guard !pw.isEmpty, pw.count <= 128 else {
+            guard pw.count <= 128, !pw.isEmpty || cfg.standingPassword != nil else {
                 return Reply(ok: false, code: "password-required",
-                    hint: "密码必填(1-128 字符,经 stdin);可用 config set password-required off 关闭", data: [:])
+                    hint: "密码必填(1-128 字符,经 stdin);设定常驻密码后可留空回车直接走常驻密码,或 config set password-required off 关闭", data: [:])
             }
         }
         guard ["normal", "dim", "black", "dimtext"].contains(mode) else {
@@ -38,15 +38,17 @@ final class LockEngine {
         burnLock.unlock()
         s.locked = true
         s.mode = mode
-        s.passwordSet = !pw.isEmpty
+        s.passwordSet = !pw.isEmpty || cfg.standingPassword != nil
         s.deadline = Date().addingTimeInterval(timeoutSec)
         epoch += 1
         armTimeout(timeoutSec, epoch: epoch)   // 到点超时自解锁
-        UnlockMatcher.shared.reset(word: UnlockWordStore.load())
+        UnlockMatcher.shared.reset(
+            word: cfg.unlockWordEnabled ? UnlockWordStore.load() : "",
+            password: pw, standing: cfg.standingPassword)
         EscapeMatcher.shared.refresh()
         EventTapController.shared.captureLockPoint()
         if s.secureInput { Log.info("注意:Secure Input 激活中,物理键入可能收不到") }
-        Log.info("锁定 mode=\(mode) timeout=\(Int(timeoutSec))s replace=\(replace);单次密码已收(仅内存)")
+        Log.info("锁定 mode=\(mode) timeout=\(Int(timeoutSec))s replace=\(replace);解锁凭据=\(pw.isEmpty ? (cfg.standingPassword != nil ? "常驻密码(空输入)" : "解锁词/逃生") : "单次密码(仅内存)")")
         NotificationCenter.default.post(name: .macStillLockChanged, object: nil, userInfo: ["locked": true, "mode": mode])
         return Reply(ok: true, code: "", hint: "", data: ["locked": true, "mode": mode, "timeoutSec": Int(timeoutSec)])
     }
@@ -60,6 +62,7 @@ final class LockEngine {
         burnLock.lock()
         password = ""   // 用后即焚
         burnLock.unlock()
+        UnlockMatcher.shared.clearPassword()   // 键入匹配侧同步焚毁
         s.locked = false
         s.mode = ""
         s.passwordSet = false
@@ -110,6 +113,7 @@ final class LockEngine {
         burnLock.lock()
         password = ""
         burnLock.unlock()
+        UnlockMatcher.shared.clearPassword()   // 键入匹配侧同步焚毁
         s.locked = false
         s.mode = ""
         s.passwordSet = false

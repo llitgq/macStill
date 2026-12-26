@@ -14,6 +14,14 @@ swiftc -O -o "$APP/Contents/MacOS/macStill" \
   Sources/App/AppDelegate.swift \
   Sources/UI/MenuBarUI.swift \
   Sources/UI/OverlayWindowController.swift \
+  Sources/UI/SettingsWindowController.swift \
+  Sources/UI/PermissionGuideController.swift \
+  Sources/UI/LockPromptController.swift \
+  Sources/UI/BadgeWindowController.swift \
+  Sources/UI/HotkeyController.swift \
+  Sources/UI/HotkeyRecorderControl.swift \
+  Sources/UI/LockPickerPanel.swift \
+  Sources/UI/PickerCardView.swift \
   Sources/Engine/EventTapController.swift \
   Sources/Engine/IPCServer.swift \
   Sources/Engine/LockEngine.swift \
@@ -22,6 +30,7 @@ swiftc -O -o "$APP/Contents/MacOS/macStill" \
   Sources/Core/IPCPath.swift \
   Sources/Core/UnlockWordStore.swift \
   Sources/Core/ConfigStore.swift \
+  Sources/Core/Autostart.swift \
   Sources/Engine/UnlockMatcher.swift \
   Sources/Engine/EscapeMatcher.swift
 
@@ -31,6 +40,8 @@ swiftc -O -o dist/macstill \
 
 cp resources/Info.plist "$APP/Contents/Info.plist"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
+mkdir -p "$APP/Contents/Resources"
+cp resources/style-*.gif "$APP/Contents/Resources/"
 
 codesign --force --sign - --requirements '=designated => identifier com.macstill.app' "$APP"
 codesign --force --sign - dist/macstill
