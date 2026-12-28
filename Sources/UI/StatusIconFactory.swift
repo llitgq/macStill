@@ -31,8 +31,8 @@ enum StatusIconFactory {
         return img
     }
 
-    /// 右下角角标:白圆衬底(跨过 logo 边缘时保对比)+ SF Symbol 染色
-    private static func badge(_ symbol: String, tint: NSColor, circle: Bool) {
+    /// 右下角角标:白圆衬底(跨过 logo 边缘时保对比)+ SF Symbol 染色;供动画器逐帧合成复用(side 由调用方传入)
+    static func badge(_ symbol: String, tint: NSColor, circle: Bool, side: CGFloat = StatusIconFactory.side) {
         let s = side * 0.5
         let r = NSRect(x: side - s, y: 0, width: s, height: s)
         if circle {

@@ -1,25 +1,33 @@
-// UI 菜单栏常驻:三态图标(logo 为底+角标:锁定/异常;logo 缺失降级 SF Symbol)+菜单(状态/锁定子菜单/解锁/peek/设置/权限引导/退出)
+// UI 菜单栏常驻:状态项 splash.gif 帧动画常态循环+点击 pulse(三态角标逐帧合成;动画器不可用降级静态 logo 工厂)+菜单(状态/锁定子菜单/解锁/peek/设置/权限引导/退出)
 import AppKit
 
 final class MenuBarUI: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private var refreshTimer: Timer?
+    private var animatorActive = false   // splash.gif 动画器是否接管状态项(GIF 缺失=false 走静态降级)
 
     func install() {
         let m = NSMenu()
         m.delegate = self
         m.autoenablesItems = false
         item.menu = m
+        if let b = item.button {
+            animatorActive = MainActor.assumeIsolated { StatusIconAnimator.shared.bind(b) }
+        }
         refreshIcon()
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             self?.refreshIcon()   // 图标每 2 秒对齐状态;菜单内容展开时重建(menuNeedsUpdate)
         }
     }
 
-    /// 三态图标:logo 为底(用户拍板 2026-12-26),锁定加锁形角标/异常加红警示角标/正常纯 logo;logo 缺失降级 SF Symbol
+    /// 动画器接管时只对账状态(帧由 Timer 换,禁止直写 image 抢帧);降级态沿用静态三态工厂,SF Symbol 兜底
     private func refreshIcon() {
         let s = StatusStore.shared
         let healthy = s.tapMounted && s.listenGranted && s.axGranted
+        if animatorActive {
+            MainActor.assumeIsolated { StatusIconAnimator.shared.setState(locked: s.locked, healthy: healthy) }
+            return
+        }
         if let img = StatusIconFactory.icon(locked: s.locked, healthy: healthy) {
             item.button?.image = img
         } else {
@@ -28,8 +36,9 @@ final class MenuBarUI: NSObject, NSMenuDelegate {
         }
     }
 
-    /// 菜单每次展开时重建,标题/可用态与 StatusStore 对齐
+    /// 菜单每次展开时重建,标题/可用态与 StatusStore 对齐;点击动效=动画器 pulse 加速一轮
     func menuNeedsUpdate(_ menu: NSMenu) {
+        if animatorActive { MainActor.assumeIsolated { StatusIconAnimator.shared.pulse() } }
         menu.removeAllItems()
         let s = StatusStore.shared
         let healthy = s.tapMounted && s.listenGranted && s.axGranted

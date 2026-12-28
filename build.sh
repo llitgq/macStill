@@ -26,6 +26,7 @@ swiftc -O -o "$APP/Contents/MacOS/macStill" \
   Sources/UI/AboutTemplate.swift \
   Sources/UI/AboutWindowController.swift \
   Sources/UI/StatusIconFactory.swift \
+  Sources/UI/StatusIconAnimator.swift \
   Sources/Engine/EventTapController.swift \
   Sources/Engine/IPCServer.swift \
   Sources/Engine/LockEngine.swift \

@@ -18,6 +18,8 @@
 
 ## 过程条目(均已提交并推送 GitHub+Gitee 双站;两站 main 实时一致,以 ls-remote 为准)
 
+- **2026-12-28 状态项 GIF 化已提交(用户拍板「标题栏 logo 换 GIF 同比缩小,点击才播放不一直循环,模仿顺手」;smoke 绿→停→眼验「可以了 我看到效果了」✓)**:新文件 UI/StatusIconAnimator.swift——splash.gif(512×512×135 帧)CGImageSource 逐帧缩到 18pt@2x(36px 预解码),**常态静止第 0 帧,点击(menuNeedsUpdate)播完一轮回正**(20ms/帧自然节奏≈2.7s;播放中再点不叠轮;Timer 挂 .common 模式,菜单展开追踪期间照播);三态角标逐帧合成(StatusIconFactory.badge 开放 side 参数复用,角标画法同源);动画器接管后 MenuBarUI 每 2s 对账改走 setState 换帧组(静止态立即落新正位帧),GIF 缺失 bind 返 false 降级静态工厂/SF Symbol 原路;实现参照=顺手 WaveAnimator(本机 project/shunshou,Timer 驱动预渲染帧轮换+播完回正同款);实证:状态项窗口(层 25)连拍三帧差分 bbox=None 静止零差异(不循环实锤)+换帧差分 bbox(6,4,19,17)(播放机制在先版连续构建实证)+用户眼验通过;smoke 五关绿;@MainActor 类跨隔离按项目约定 MainActor.assumeIsolated 进(首版直调撞 Swift 6 隔离红线构建红,已修)
+
 - 2026-12-26 补收录首选动图(用户发现「收录被兜底,只有 logo」——根因=收录规范首选根目录 `icon.gif`,我只放了兜底 `icon.png`):splash 源(512×512×135 帧)压 256px/12fps/36 帧透明 `icon.gif` 入根目录,389KB≤3MB 红线,透明像素 55% 实测+无限循环;pushedAt 已变,抓取器 ≤24h 自动重抓换动图
 
 - **M7-3 修复与充实已提交(2026-12-26 commit 033dff0,用户三反馈逐条落)**:①五 GIF 透明化重压——用户指出版「GitHub/Gitee 上的 GIF 带白底」+「锁定样式动图也带白底」;PIL 实证**素材源头 alpha 完好**(resources/style-*.gif 512×512×150 帧透明像素 45%,splash 源同),白底纯属前次 ffmpeg 压缩丢透明通道;用 `palettegen=reserve_transparent=on`+`paletteuse=alpha_threshold=128` 配方从源头重压 assets/ 五张,实测透明像素 45-90%、104-326KB;App 选择器不受影响(源未动)。②配套技能入仓——用户点名「配套 skill(操控电脑的 macctl)没放进去」;icloud-macctl 整技能入 `skill/`(SKILL.md+references+7 脚本,rsync 剔 evals 私测记录),仓内 SKILL.md 两处适配(§5 evals 行改「安装机本机」、§6 去项目档案悬空引用),隐私检查零命中(无硬编码用户名/密钥;`${CLAUDE_SKILL_DIR}` 变量天然可移植,mcclib 自建落点目录);README 配套节改直装命令 `cp -r skill ~/.claude/skills/icloud-macctl`。③功能图组——用户拍板「图片尽量生成不要截图,每功能配图,风格统一」;imagehub 三张与 hero 同质感(深炭蓝+蓝图网格+青辉光+拉丝金属,无商标无乱字):feature-tristate(三态图标 16:9,白圆锁角标+红警示三角与真图标逻辑一致)/feature-menu(菜单展开 1:1,毛玻璃五行抽象图标)/feature-badge(锁定角标 1:1,暗场+右下发光锁徽);sips 缩到渲染尺寸(185-224KB),撤 menu.png 实截图,README 三联表格替换;至此 README 全图均为 AI 生成/透明素材,零截图
@@ -43,7 +45,7 @@
 
 ## 下一步
 
-- 收录观察:GitHub 仓已具备收录三条件(根 icon.png/About 描述/非 fork),抓取器 ≤24h 自动扫,pushedAt 信号已就位,无需登记
+- 收录观察:GitHub 仓已具备收录三条件(根 icon.gif 首选/icon.png 兜底/About 描述/非 fork),抓取器 ≤24h 自动扫,pushedAt 信号已就位,无需登记
 - Mac mini 双机授权清单(未授;TCC 归属锚=com.macstill.app 冻结)
 - 遗留小项:钥匙串孤儿证书清理
 - 双站同步纪律:后续提交 GitHub 主推+Gitee 镜像(gitee remote 已配;GitHub 大包必死,**逐笔 `git -c http.version=HTTP/1.1 push` 小包推**,见踩坑记录)
